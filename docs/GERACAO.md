@@ -192,10 +192,10 @@ cada arquivo no disco tem o tamanho e o sha256 que o catálogo diz.
 3. Conferir na release o tamanho e o sha256 de cada arquivo, pelo que o GitHub informa (`digest`). Se o GitHub
    não informar o sha256 de algum, ou se algum não bater, a release continua rascunho.
 4. Publicar a release.
-5. Gravar o `catalogo.json` e a tabela de downloads do README, em um commit só desses dois arquivos. O checkout é da
-   ponta do `main` no começo do job, e a geração leva uns 20 minutos: antes do push, `git pull --rebase origin
-   <branch>` (os commits do robô só mexem nesses dois arquivos) e, se o push for recusado, mais uma tentativa depois
-   de sincronizar de novo.
+5. Gravar o `catalogo.json` e as tabelas de situação (a próxima geração, calculada pela regra do domingo, e o que o
+   catálogo diz) e de downloads do README, em um commit só desses dois arquivos. O checkout é da ponta do `main` no
+   começo do job, e a geração leva uns 20 minutos: antes do push, `git pull --rebase origin <branch>` (os commits do
+   robô só mexem nesses dois arquivos) e, se o push for recusado, mais uma tentativa depois de sincronizar de novo.
 6. Só depois do push, apagar as releases além das 12 mais recentes (`CARCARA_KEEP_GENERATIONS`), e os rascunhos órfãos. A limpeza nunca apaga a release do
    catálogo publicado nem etiqueta fora do formato do `build_id`, e falha na limpeza vira aviso, não derruba a
    publicação.

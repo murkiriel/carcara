@@ -14,16 +14,16 @@ raiz.
 
 ## Situação
 
-Em 2026-11-11:
-
+<!-- situacao:start -->
 | Item | Como está |
 |---|---|
-| Geração publicada | `2026-11-09-486b0133`: build da Protomaps de 2026-11-09, dados do OpenStreetMap de 2026-11-09, esquema 4.15.2. A mais recente está sempre em [Baixar e usar](#baixar-e-usar) e no `built_at` do [`catalogo.json`](catalogo.json) |
-| Próxima geração | Domingo, 2026-11-15: uma por semana ([Geração e reprodutibilidade](#geração-e-reprodutibilidade)) |
-| Pacotes | 56 arquivos por geração, cerca de 6 GB com os leves, mais o `LICENCA-DADOS.txt` com a licença e a atribuição; os 27 completos somam cerca de 4,6 GB, o maior (MG) 595 MB |
-| Gerações no ar | As 12 mais recentes (cerca de 3 meses); hoje são 3 |
+| Geração publicada | `2026-11-22-4b152427`: build da Protomaps de 2026-11-22, dados do OpenStreetMap de 2026-11-22, esquema 4.15.2. A mais recente está sempre em [Baixar e usar](#baixar-e-usar) e no `built_at` do [`catalogo.json`](catalogo.json) |
+| Próxima geração | Domingo, 2026-11-29: uma por semana ([Geração e reprodutibilidade](#geração-e-reprodutibilidade)) |
+| Pacotes | 56 arquivos por geração, cerca de 6,0 GB com os leves, mais o `LICENCA-DADOS.txt` com a licença e a atribuição; os 27 completos somam cerca de 4,6 GB, o maior (MG) 596 MB |
+| Gerações no ar | As 12 mais recentes (uma por semana, cerca de 3 meses) |
 | Formato | PMTiles, esquema Protomaps v4; catálogo no `schema` 1 |
 | Repositório | Público desde 2026-10-05 |
+<!-- situacao:end -->
 
 ## Baixar e usar
 

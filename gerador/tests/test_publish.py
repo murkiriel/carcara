@@ -12,7 +12,8 @@ from carcara import catalog, config, publishing  # noqa: E402
 from tests.test_publishing_release import FakeGh  # noqa: E402
 
 TAG = "2026-10-01-2b7e7669"
-README = f"# Projeto\n\n{catalog.START_MARKER}\nNenhuma geração.\n{catalog.END_MARKER}\n\nresto\n"
+README = (f"# Projeto\n\n{catalog.SITUATION_START}\nNada.\n{catalog.SITUATION_END}\n\n"
+          f"{catalog.START_MARKER}\nNenhuma geração.\n{catalog.END_MARKER}\n\nresto\n")
 
 
 class World(unittest.TestCase):

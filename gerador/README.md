@@ -105,7 +105,7 @@ código 1 e lista os problemas. Uma geração de só algumas UFs passa pelas tra
 
 Com as travas passando, sai `data/dist/catalogo.json`, no formato descrito em
 [`../docs/ARQUITETURA.md`](../docs/ARQUITETURA.md): o índice que quem usa os pacotes lê. Ele só vai para a raiz
-do repositório, junto com a tabela de downloads do README, na publicação.
+do repositório, junto com as tabelas de situação e de downloads do README, na publicação.
 
 ## Publicar
 
@@ -124,7 +124,7 @@ Usa o `gh` (GitHub CLI) já logado. A ordem é esta, e cada passo só acontece s
    enviado; a release só é publicada quando o GitHub informa o tamanho e o sha256 certos de todos. Release já
    publicada com exatamente esses arquivos (uma publicação que caiu antes do push) é aproveitada; com arquivo
    diferente, é recusada;
-3. o `catalogo.json` e a tabela de downloads do README são gravados na raiz e vão num commit só deles; antes do
+3. o `catalogo.json` e as tabelas de situação e de downloads do README são gravados na raiz e vão num commit só deles; antes do
    push, `git pull --rebase` do mesmo branch, e um push recusado é tentado mais uma vez;
 4. depois do push, as releases antigas são apagadas: ficam a do catálogo e as anteriores mais recentes, 12 no
    total (`CARCARA_KEEP_GENERATIONS`). Só etiquetas no formato do `build_id` entram; a do catálogo publicado nunca; falha aqui vira aviso.
@@ -172,7 +172,7 @@ quantos bytes cada recorte teria. O resultado vai para `data/medicoes/tamanhos_<
 | `carcara/packs.py` | Os pacotes de uma geração: estado, leve e base; anota o que já foi feito e reaproveita |
 | `carcara/run_record.py` | O registro da geração: tempos, pico de disco, bytes baixados |
 | `carcara/validation.py` | As nove travas antes de publicar |
-| `carcara/catalog.py` | O `catalogo.json` da geração e a tabela de downloads do README |
+| `carcara/catalog.py` | O `catalogo.json` da geração e as tabelas de situação e de downloads do README |
 | `carcara/publishing.py` | As travas da publicação, a release em rascunho, a conferência e a limpeza das antigas |
 | `scripts/publish.py` | Linha de comando da publicação |
 | `carcara/schedule.py` | A regra do domingo: quando o agendamento gera, e quando não |

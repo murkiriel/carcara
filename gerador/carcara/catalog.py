@@ -39,13 +39,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
-from . import config, mvt, packs, resources, sources
+from . import config, mvt, packs, resources, schedule, sources
 
 SCHEMA = 1
 TILESET_NAME = "protomaps-basemap"
 SOURCE_KIND = "protomaps-build"
 START_MARKER = "<!-- downloads:start -->"
 END_MARKER = "<!-- downloads:end -->"
+SITUATION_START = "<!-- situacao:start -->"
+SITUATION_END = "<!-- situacao:end -->"
 
 _FILE_KEYS = ("file", "bytes", "sha256", "tiles", "minzoom", "maxzoom")
 
@@ -304,9 +306,53 @@ def downloads_table(catalog: dict) -> str:
     return "\n".join(lines)
 
 
-def update_readme(text: str, table: str) -> str:
-    """Troca só o que está entre os marcadores de downloads do README."""
-    start, end = text.find(START_MARKER), text.find(END_MARKER)
+def _gb(size: float) -> str:
+    return f"{size / 1e9:.1f}".replace(".", ",") + " GB"
+
+
+def situation_table(catalog: dict) -> str:
+    """A tabela "Situação" do README, só do que o catálogo e o config dizem: nenhuma data escrita à mão, para ela não
+    envelhecer. A próxima geração é o domingo depois da publicação (`schedule.next_sunday`), nunca um já passado."""
+    source, tileset = catalog["source"], catalog["tileset"]
+    states = catalog["states"]
+    lights = [entry["light"] for entry in states.values() if entry.get("light")]
+    files = 2 + len(states) + len(lights)  # os recursos, a base, os completos e os leves
+    total = (catalog["resources"]["bytes"] + catalog["base"]["bytes"] + sum(e["bytes"] for e in states.values())
+             + sum(e["bytes"] for e in lights))
+    biggest = max(states, key=lambda state: states[state]["bytes"])
+    months = round(config.KEEP_GENERATIONS * 7 / 30)  # uma geração por semana
+    span = f", cerca de {months} {'mês' if months == 1 else 'meses'}" if months >= 1 else ""
+    keep = (f"As {config.KEEP_GENERATIONS} mais recentes (uma por semana{span})" if config.KEEP_GENERATIONS > 0
+            else "Todas (a limpeza das antigas está desligada)")
+    next_day = schedule.next_sunday(catalog["built_at"]).isoformat()
+    rows = [
+        ("Geração publicada", f"`{catalog['build_id']}`: build da Protomaps de {source['timestamp'][:10]}, dados do "
+                              f"OpenStreetMap de {source['osm_timestamp'][:10]}, esquema {tileset['version']}. A mais "
+                              "recente está sempre em [Baixar e usar](#baixar-e-usar) e no `built_at` do "
+                              "[`catalogo.json`](catalogo.json)"),
+        ("Próxima geração", f"Domingo, {next_day}: uma por semana ([Geração e "
+                            "reprodutibilidade](#geração-e-reprodutibilidade))"),
+        ("Pacotes", f"{files} arquivos por geração, cerca de {_gb(total)} com os leves, mais o `LICENCA-DADOS.txt` com "
+                    f"a licença e a atribuição; os {len(states)} completos somam cerca de "
+                    f"{_gb(sum(e['bytes'] for e in states.values()))}, o maior ({biggest}) "
+                    f"{states[biggest]['bytes'] / 1e6:.0f} MB"),
+        ("Gerações no ar", keep),
+        ("Formato", f"PMTiles, esquema Protomaps v{str(tileset['version']).split('.')[0]}; catálogo no `schema` "
+                    f"{catalog['schema']}"),
+        ("Repositório", "Público desde 2026-10-05"),
+    ]
+    return "\n".join(["| Item | Como está |", "|---|---|", *(f"| {name} | {text} |" for name, text in rows)])
+
+
+def update_readme(text: str, table: str, start_marker: str = START_MARKER, end_marker: str = END_MARKER) -> str:
+    """Troca só o que está entre os marcadores do README (os de downloads, se não se disser outros)."""
+    start, end = text.find(start_marker), text.find(end_marker)
     if start < 0 or end < start:
-        raise ValueError(f"o README não tem os marcadores {START_MARKER} e {END_MARKER}")
-    return text[:start + len(START_MARKER)] + "\n" + table + "\n" + text[end:]
+        raise ValueError(f"o README não tem os marcadores {start_marker} e {end_marker}")
+    return text[:start + len(start_marker)] + "\n" + table + "\n" + text[end:]
+
+
+def render_readme(text: str, catalog: dict) -> str:
+    """O README de uma geração: a tabela de situação e a de downloads, as duas refeitas do catálogo."""
+    text = update_readme(text, situation_table(catalog), SITUATION_START, SITUATION_END)
+    return update_readme(text, downloads_table(catalog))

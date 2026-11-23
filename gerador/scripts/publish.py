@@ -8,8 +8,9 @@
     python scripts/publish.py --prune --dry-run   # só lista as releases antigas que a limpeza apagaria
     python scripts/publish.py --prune          # apaga as releases antigas (a publicação com --push já faz isso)
 
-A ordem importa: primeiro os pacotes sobem para a release, só depois o catalogo.json e a tabela de downloads do
-README mudam (os dois no mesmo commit). Assim ninguém lê um catálogo que aponta para arquivos que ainda não existem.
+A ordem importa: primeiro os pacotes sobem para a release, só depois o catalogo.json e as tabelas de situação e de
+downloads do README mudam (tudo no mesmo commit). Assim ninguém lê um catálogo que aponta para arquivos que ainda não
+existem.
 A release sobe como rascunho e só é publicada com todos os arquivos presentes, do tamanho certo e com o sha256 do
 catálogo; se a subida cair no meio, rodar de novo retoma do que falta. Usa o `gh` (GitHub CLI) já logado.
 

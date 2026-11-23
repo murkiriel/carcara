@@ -13,7 +13,7 @@ gera: quem decide é uma pessoa, e o job fica vermelho para ela ver.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -40,6 +40,13 @@ def week_start(now: datetime) -> datetime:
     local = now.astimezone(BRASILIA)
     sunday = local.date() - timedelta(days=(local.weekday() + 1) % 7)  # weekday(): segunda 0 ... domingo 6
     return datetime(sunday.year, sunday.month, sunday.day, tzinfo=BRASILIA).astimezone(timezone.utc)
+
+
+def next_sunday(built_at: str) -> date:
+    """O domingo (de Brasília) em que a geração seguinte à publicada em `built_at` acontece: o da semana depois da
+    publicação, nunca um já passado. É a mesma regra de `generation_due` (gera se a publicada é de antes do último
+    domingo)."""
+    return (week_start(_parse(built_at)) + timedelta(days=7)).astimezone(BRASILIA).date()
 
 
 def _day(moment: datetime) -> str:

@@ -4,7 +4,9 @@ import sys
 import tempfile
 import unicodedata
 import unittest
+from datetime import date
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from carcara import catalog, config, mvt, validation  # noqa: E402
@@ -242,6 +244,86 @@ class ReadmeTest(unittest.TestCase):
     def test_the_repository_readme_has_the_markers(self):
         text = (REPO / "README.md").read_text(encoding="utf-8")
         self.assertLess(text.index(catalog.START_MARKER), text.index(catalog.END_MARKER))
+        self.assertLess(text.index(catalog.SITUATION_START), text.index(catalog.SITUATION_END))
+
+    def test_both_tables_are_rewritten_and_the_rest_stays(self):
+        text = (f"a\n{catalog.SITUATION_START}\nvelha\n{catalog.SITUATION_END}\nb\n"
+                f"{catalog.START_MARKER}\nvelho\n{catalog.END_MARKER}\nc\n")
+        written = catalog.render_readme(text, build())
+        self.assertTrue(written.startswith(f"a\n{catalog.SITUATION_START}\n| Item |"))
+        self.assertIn("Geração **2026-10-01-2b7e7669**", written)
+        self.assertNotIn("velha", written)
+        self.assertNotIn("velho", written)
+        self.assertTrue(written.endswith(f"{catalog.END_MARKER}\nc\n"))
+
+    def test_readme_without_the_situation_markers_is_an_error(self):
+        with self.assertRaises(ValueError):
+            catalog.render_readme(f"{catalog.START_MARKER}\n{catalog.END_MARKER}\n", build())
+
+
+class SituationTableTest(unittest.TestCase):
+    """A tabela "Situação" do README sai do catálogo e do relógio da regra do domingo: nada escrito à mão que
+    envelheça (o README de 2026-11-11 dizia "próxima geração: domingo 2026-11-15" até a semana seguinte)."""
+
+    def table(self, built_at="2026-10-01T17:30:00Z", **overrides):
+        cat = build()
+        cat["built_at"] = built_at
+        cat.update(overrides)
+        return catalog.situation_table(cat)
+
+    def test_says_which_generation_is_published(self):
+        table = self.table()
+        self.assertIn("2026-10-01-2b7e7669", table)
+        self.assertIn("4.15.2", table)
+
+    def test_next_generation_is_a_sunday_after_the_publication_never_a_past_one(self):
+        # Dia por dia de uma semana inteira: quinta 2026-10-01 até quarta 2026-10-07.
+        for day in range(1, 8):
+            built_at = f"2026-10-{day:02d}T14:51:07Z"
+            published = date(2026, 10, day)
+            sunday = date.fromisoformat(re.search(r"Domingo, (\d{4}-\d{2}-\d{2})", self.table(built_at)).group(1))
+            self.assertEqual(6, sunday.weekday(), built_at)  # domingo
+            self.assertGreater(sunday, published, built_at)
+            self.assertLessEqual((sunday - published).days, 7, built_at)
+
+    def test_publication_on_a_sunday_points_to_the_next_week(self):
+        self.assertIn("Domingo, 2026-10-11", self.table("2026-10-04T14:51:07Z"))
+
+    def test_publication_saturday_night_in_brasilia_still_belongs_to_that_week(self):
+        # 2026-10-04 01:00 UTC é sábado 22:00 em Brasília: o domingo que vem (dia 4) ainda é a próxima geração.
+        self.assertIn("Domingo, 2026-10-04", self.table("2026-10-04T01:00:00Z"))
+
+    def test_counts_come_from_the_catalog(self):
+        table = self.table()
+        self.assertIn("6 arquivos", table)  # recursos, base, 2 completos e 2 leves
+        self.assertIn("os 2 completos", table)
+        self.assertIn("o maior (GO)", table)
+
+    def test_generations_on_the_air_follow_the_config(self):
+        with mock.patch.object(config, "KEEP_GENERATIONS", 12):
+            self.assertIn("As 12 mais recentes", self.table())
+        with mock.patch.object(config, "KEEP_GENERATIONS", 0):
+            self.assertIn("Todas", self.table())
+
+    def test_the_only_dates_are_the_catalogs_the_next_sunday_and_the_opening_of_the_repository(self):
+        dates = set(re.findall(r"\d{4}-\d{2}-\d{2}", self.table()))
+        self.assertEqual({"2026-10-01", "2026-10-04", "2026-10-05"}, dates)
+
+    def test_the_repository_readme_matches_the_published_catalog(self):
+        """README e catalogo.json saem no mesmo commit da geração: se um mudar sem o outro, a situação do README
+        mente (a "Situação em 2026-11-11" só foi percebida dias depois)."""
+        text = (REPO / "README.md").read_text(encoding="utf-8")
+        start, end = text.index(catalog.SITUATION_START), text.index(catalog.SITUATION_END)
+        written = text[start + len(catalog.SITUATION_START):end].strip()
+        published = json.loads((REPO / "catalogo.json").read_text(encoding="utf-8"))
+        with mock.patch.object(config, "KEEP_GENERATIONS", 12):
+            self.assertEqual(catalog.situation_table(published), written)
+
+    def test_the_readme_never_says_a_sunday_before_the_publication(self):
+        published = json.loads((REPO / "catalogo.json").read_text(encoding="utf-8"))
+        text = (REPO / "README.md").read_text(encoding="utf-8")
+        sunday = date.fromisoformat(re.search(r"Próxima geração \| Domingo, (\d{4}-\d{2}-\d{2})", text).group(1))
+        self.assertGreater(sunday, date.fromisoformat(published["built_at"][:10]))
 
 
 class DocumentationTest(unittest.TestCase):

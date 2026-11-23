@@ -1,8 +1,8 @@
 # Pendências
 
-Situação em 2026-11-11: o gerador existe, roda no GitHub Actions e publica gerações como releases desde
-2026-10-05 (a mais recente é a do [`catalogo.json`](../catalogo.json); nesta data, a `2026-11-09-486b0133`). O
-projeto fica na etapa A, o recorte do build da Protomaps ([`DECISOES.md`](../docs/DECISOES.md), D6). Este documento
+Situação: o gerador existe, roda no GitHub Actions e publica gerações como releases desde 2026-10-05 (a mais recente
+é a do [`catalogo.json`](../catalogo.json); a tabela "Situação" do [`README.md`](../README.md) diz qual e quando sai a
+próxima, e é refeita a cada geração). O projeto fica na etapa A, o recorte do build da Protomaps ([`DECISOES.md`](../docs/DECISOES.md), D6). Este documento
 guarda as medições que decidiram o desenho, o que ainda está em aberto e o que pode dar errado.
 
 ## Medições antes de escrever o gerador

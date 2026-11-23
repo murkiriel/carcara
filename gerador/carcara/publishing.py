@@ -12,7 +12,7 @@ mesma etiqueta não é mexida: se ela tem os mesmos arquivos, com o mesmo tamanh
 (uma publicação que caiu entre a release e o push do catálogo), segue-se direto para o commit do catálogo; se difere
 em qualquer arquivo, é recusada.
 
-Só depois de a release estar no ar o catalogo.json e a tabela de downloads do README mudam: ninguém lê um catálogo
+Só depois de a release estar no ar o catalogo.json e as tabelas de situação e de downloads do README mudam: ninguém lê um catálogo
 que aponta para arquivos que ainda não existem. E só depois do push desse catálogo as releases antigas são apagadas
 (`prune_releases`): ficam a do catálogo e as anteriores mais recentes.
 """
@@ -340,9 +340,8 @@ def publish_generation(cat: dict, dist: Path, repo: Path, gh: Gh, git: Git, comm
 
     catalog.save(cat, repo / ROOT_FILES[0])
     readme = repo / ROOT_FILES[1]
-    readme.write_text(catalog.update_readme(readme.read_text(encoding="utf-8"), catalog.downloads_table(cat)),
-                      encoding="utf-8")
-    log(f"catalogo.json e a tabela de downloads do README gravados ({repo})")
+    readme.write_text(catalog.render_readme(readme.read_text(encoding="utf-8"), cat), encoding="utf-8")
+    log(f"catalogo.json e as tabelas de situação e de downloads do README gravados ({repo})")
     if commit:
         for command in (["add", *ROOT_FILES], ["commit", "-m", f"Geração {tag}", "--", *ROOT_FILES]):
             _git(git, command)
