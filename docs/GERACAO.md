@@ -15,7 +15,11 @@ bytes necessárias.
 
 1. **Escolher o build.** Ler `https://build-metadata.protomaps.dev/builds.json` e pegar a entrada mais recente.
    Cada entrada tem `key` (nome do arquivo), `size`, `md5sum`, `b3sum`, `uploaded` e `version`. Recusar se a versão
-   maior não for a esperada (4).
+   maior não for a esperada (4). Antes de baixar qualquer coisa:
+   - se o build tem mais de 4 dias (`MAX_BUILD_AGE_DAYS`), a geração **falha**: "o build mais novo da Protomaps é de
+     AAAA-MM-DD; a Protomaps parou?". O job fica vermelho e a issue "Geração falhando" avisa;
+   - se o catálogo publicado já é feito deste build (mesmo `build_id` ou mesmo `b3sum`), a geração diz "nada novo",
+     termina com sucesso, sem baixar nada, e o workflow pula a publicação. Geração parcial (`--states`) não pula.
 2. **Ler a malha das UFs** do IBGE, a cópia versionada em `gerador/ibge_malha_uf.json`, e conferir as 27 unidades e o
    sha256 do `config.py`. Nada é baixado do IBGE, como no Andorinha: a API deixou de responder ao Actions em
    2026-11-04.
@@ -27,7 +31,8 @@ bytes necessárias.
        --region=GO.geojson --maxzoom=15 --download-threads=4
    ```
 
-   O arquivo é gravado com um nome provisório e só recebe o nome final quando está inteiro. O **pacote leve** do
+   O arquivo é gravado com um nome provisório e só recebe o nome final quando está inteiro. Se o `pmtiles extract`
+   falhar (em geral, a rede), o recorte do build é tentado mais uma vez, do zero, depois de 30 s. O **pacote leve** do
    estado sai do arquivo completo já no disco, sem nenhum pedido ao build:
 
    ```
@@ -180,13 +185,17 @@ workflow a consulta por `scripts/due.py`.
 qualquer coisa, as travas da publicação: a geração é completa (as 27 UFs), não tem a marca de geração caída, e
 cada arquivo no disco tem o tamanho e o sha256 que o catálogo diz.
 
-1. Criar a release em rascunho, com a etiqueta `build_id`. Uma release já publicada com essa etiqueta barra tudo;
-   um rascunho é retomado.
+1. Criar a release em rascunho, com a etiqueta `build_id`. Um rascunho é retomado. Uma release já publicada com essa
+   etiqueta e **os mesmos arquivos** (tamanho e sha256 do catálogo novo: a publicação anterior caiu entre a release e
+   o push do catálogo) é aproveitada, e o fluxo segue direto para o passo 5; se qualquer arquivo difere, barra tudo.
 2. Enviar os 56 arquivos. O que já está na release com o tamanho e o sha256 certos não sobe de novo.
 3. Conferir na release o tamanho e o sha256 de cada arquivo, pelo que o GitHub informa (`digest`). Se o GitHub
    não informar o sha256 de algum, ou se algum não bater, a release continua rascunho.
 4. Publicar a release.
-5. Gravar o `catalogo.json` e a tabela de downloads do README, em um commit só desses dois arquivos.
+5. Gravar o `catalogo.json` e a tabela de downloads do README, em um commit só desses dois arquivos. O checkout é da
+   ponta do `main` no começo do job, e a geração leva uns 20 minutos: antes do push, `git pull --rebase origin
+   <branch>` (os commits do robô só mexem nesses dois arquivos) e, se o push for recusado, mais uma tentativa depois
+   de sincronizar de novo.
 6. Só depois do push, apagar as releases além das 12 mais recentes (`CARCARA_KEEP_GENERATIONS`), e os rascunhos órfãos. A limpeza nunca apaga a release do
    catálogo publicado nem etiqueta fora do formato do `build_id`, e falha na limpeza vira aviso, não derruba a
    publicação.

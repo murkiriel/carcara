@@ -7,6 +7,11 @@
 # data. Se a geração falhar, o disparo seguinte tenta de novo, nos dias seguintes também, e o job "alert" abre a issue
 # "Geração falhando": a publicada continua no ar com a data velha.
 #
+# Se o build mais novo da Protomaps já é o da geração publicada, o generate.py escreve "nada novo", termina com
+# sucesso sem baixar nada e o passo "Publicar" é pulado (o alert trata como ok). Se o build tem mais de 4 dias, a
+# geração falha de propósito ("a Protomaps parou?"). Na publicação, o git faz pull --rebase antes do push, e uma
+# release que já saiu inteira (queda entre a release e o push do catálogo) é aproveitada em vez de recusada.
+#
 # A PRIMEIRA geração nunca sai sozinha: sem catalogo.json na raiz, o agendamento não gera. Ela é disparada à mão
 # (Actions -> gerar -> Run workflow), com "publish" marcado. À mão, a qualquer momento, o workflow gera; só publica
 # se "publish" for marcado. Sem isso, gera e valida, e o relatório fica nos artefatos.

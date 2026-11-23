@@ -56,6 +56,11 @@ python generate.py --no-light          # sem os pacotes leves
 python generate.py --accept-drop       # passa por cima da trava de queda
 ```
 
+Antes de baixar, a geração confere o build escolhido. Se o catálogo publicado na raiz já é feito dele, escreve "nada
+novo", termina com sucesso e não gera nada (nem o catálogo); com um build de mais de 4 dias, falha ("a Protomaps
+parou?"). Geração de algumas UFs (`--states`) não pula pelo build já publicado. Um recorte do build que falha é
+tentado mais uma vez.
+
 Os arquivos saem em `data/dist/`: `carcara-<UF>.pmtiles` (zoom 0 a 15), `carcara-<UF>-leve.pmtiles` (zoom 0 a 13,
 recortado do completo, sem baixar nada a mais), `carcara-base.pmtiles` (o país, zoom 0 a 9) e
 `carcara-recursos.tar.gz`. Cada arquivo é conferido com `pmtiles verify` e pelo cabeçalho.
@@ -106,8 +111,11 @@ Usa o `gh` (GitHub CLI) já logado. A ordem é esta, e cada passo só acontece s
    disco com o tamanho e o sha256 do catálogo, nenhuma queda além da tolerância, build não mais antigo que o da
    geração publicada;
 2. a release sobe como **rascunho**; cada arquivo que falta, ou que está com outro tamanho ou outro sha256, é
-   enviado; a release só é publicada quando o GitHub informa o tamanho e o sha256 certos de todos;
-3. o `catalogo.json` e a tabela de downloads do README são gravados na raiz e vão num commit só deles;
+   enviado; a release só é publicada quando o GitHub informa o tamanho e o sha256 certos de todos. Release já
+   publicada com exatamente esses arquivos (uma publicação que caiu antes do push) é aproveitada; com arquivo
+   diferente, é recusada;
+3. o `catalogo.json` e a tabela de downloads do README são gravados na raiz e vão num commit só deles; antes do
+   push, `git pull --rebase` do mesmo branch, e um push recusado é tentado mais uma vez;
 4. depois do push, as releases antigas são apagadas: ficam a do catálogo e as anteriores mais recentes, 12 no
    total (`CARCARA_KEEP_GENERATIONS`). Só etiquetas no formato do `build_id` entram; a do catálogo publicado nunca; falha aqui vira aviso.
 
