@@ -39,6 +39,11 @@ BASE_MAX_ZOOM = 9
 # para ser apressado. De propósito, nenhuma variável de ambiente muda este número.
 DOWNLOAD_THREADS = 4
 
+# Tentativas por pacote recortado do build da Protomaps (a primeira e mais uma): uma queda de rede no 26º estado não
+# deve jogar fora 15 minutos de geração. Espera entre as tentativas, em segundos.
+CUT_ATTEMPTS = 2
+CUT_RETRY_DELAY = 30
+
 # O binário `pmtiles` (go-pmtiles). CARCARA_PMTILES aponta para ele quando não está no PATH.
 PMTILES = os.environ.get("CARCARA_PMTILES") or "pmtiles"
 

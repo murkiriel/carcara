@@ -175,5 +175,92 @@ class GenerateTest(unittest.TestCase):
         self.assertIn("zoom", str(ctx.exception))
 
 
+class CutRetryTest(unittest.TestCase):
+    """packs._cut: o recorte do build é tentado de novo uma vez; o recorte de arquivo local, não."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.dest = Path(self._tmp.name) / "carcara-DF.pmtiles"
+        self.attempts = []
+        self.failures = 0  # quantas chamadas seguidas falham antes de uma dar certo
+        self.error = extraction.ExtractError("pmtiles extract falhou (código 1):\nGet \"https://exemplo\": EOF")
+
+        def fake_extract(source, dest, maxzoom, region=None):
+            self.attempts.append(source)
+            if len(self.attempts) <= self.failures:
+                raise self.error
+            dest.write_bytes(b"recorte")
+            return extraction.Estimate(region_tiles=100, tile_entries=99, archive_bytes=1_000_000,
+                                       archive_resolution=1_000_000, transfer_bytes=1_100_000, requests=7)
+
+        self._patches = [mock.patch.object(extraction, "extract", side_effect=fake_extract),
+                         mock.patch.object(extraction, "set_attribution"),
+                         mock.patch.object(extraction, "verify"),
+                         mock.patch.object(extraction, "header", return_value=header(15)),
+                         mock.patch.object(config, "CUT_RETRY_DELAY", 0)]
+        for p in self._patches:
+            p.start()
+
+    def tearDown(self):
+        mock.patch.stopall()
+        self._tmp.cleanup()
+
+    def cut(self, source="https://exemplo.invalid/20261001.pmtiles"):
+        return packs._cut(source, self.dest, 15, Path("DF.geojson"))
+
+    def test_the_default_is_two_attempts(self):
+        self.assertEqual(2, config.CUT_ATTEMPTS)
+
+    def test_a_cut_that_works_is_made_once(self):
+        self.cut()
+        self.assertEqual(1, len(self.attempts))
+
+    def test_network_failure_is_tried_again_and_the_second_try_counts(self):
+        self.failures = 1
+        pack = self.cut()
+        self.assertEqual(2, len(self.attempts))
+        self.assertEqual("carcara-DF.pmtiles", pack["file"])
+        self.assertTrue(self.dest.exists())
+
+    def test_two_failures_raise_the_last_error(self):
+        self.failures = 5
+        with self.assertRaises(extraction.ExtractError):
+            self.cut()
+        self.assertEqual(2, len(self.attempts))
+        self.assertFalse(self.dest.exists())
+
+    def test_the_wait_between_attempts_is_made(self):
+        self.failures = 1
+        with mock.patch.object(packs.time, "sleep") as sleep:
+            self.cut()
+        sleep.assert_called_once_with(config.CUT_RETRY_DELAY)
+
+    def test_the_second_try_asks_for_the_same_cut(self):
+        self.failures = 1
+        self.cut()
+        calls = extraction.extract.call_args_list
+        self.assertEqual(calls[0], calls[1])
+
+    def test_a_local_cut_is_not_repeated(self):
+        self.failures = 1
+        with self.assertRaises(extraction.ExtractError):
+            self.cut(source=str(Path(self._tmp.name) / "carcara-DF.pmtiles"))
+        self.assertEqual(1, len(self.attempts))
+
+    def test_other_errors_are_not_repeated(self):
+        # Só o erro do `pmtiles extract` é retentado: um arquivo que saiu errado seria o mesmo na segunda vez.
+        self.failures = 1
+        self.error = RuntimeError("pmtiles extract terminou sem gravar o arquivo")
+        with self.assertRaises(RuntimeError):
+            self.cut()
+        self.assertEqual(1, len(self.attempts))
+
+    def test_a_pack_that_comes_out_wrong_is_not_repeated(self):
+        extraction.header.return_value = header(14)
+        with self.assertRaises(RuntimeError):
+            self.cut()
+        self.assertEqual(1, len(self.attempts))
+
+
 if __name__ == "__main__":
     unittest.main()

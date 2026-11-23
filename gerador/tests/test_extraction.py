@@ -213,12 +213,14 @@ class ExtractCommandTest(unittest.TestCase):
             with self.assertRaises(RuntimeError) as ctx:
                 extraction.extract("origem.pmtiles", self.dest, maxzoom=13)
         self.assertIn("Failed to extract", str(ctx.exception))
+        self.assertIsInstance(ctx.exception, extraction.ExtractError)  # é o que packs repete (a origem remota)
         self.assertEqual([], list(self.dest.parent.iterdir()))
 
     def test_success_without_a_file_is_an_error(self):
         with self.fake_tool(writes=None):
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(RuntimeError) as ctx:
                 extraction.extract("origem.pmtiles", self.dest, maxzoom=13)
+        self.assertNotIsInstance(ctx.exception, extraction.ExtractError)  # não se repete
 
     def test_an_old_file_is_replaced_not_mixed(self):
         self.dest.write_bytes(b"geracao antiga")

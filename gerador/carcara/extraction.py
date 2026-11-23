@@ -32,6 +32,11 @@ _COUNTS = {"addressed_tiles": re.compile(r"^addressed tiles count: (\d+)\s*$", r
 _CLUSTERED = re.compile(r"^clustered: (true|false)\s*$", re.MULTILINE)
 
 
+class ExtractError(RuntimeError):
+    """O `pmtiles extract` terminou com erro (código diferente de zero). Com origem remota, o motivo mais comum é a
+    rede; quem recorta do build tenta de novo (packs._cut)."""
+
+
 @dataclass(frozen=True)
 class Estimate:
     """O que um recorte teria, pela simulação."""
@@ -116,7 +121,7 @@ def extract(source: str, dest: Path, maxzoom: int, region: Optional[Path] = None
     try:
         done = _run(arguments)
         if done.returncode != 0:
-            raise RuntimeError(f"pmtiles extract falhou (código {done.returncode}):\n{_last_lines(done.stdout)}")
+            raise ExtractError(f"pmtiles extract falhou (código {done.returncode}):\n{_last_lines(done.stdout)}")
         if not partial.exists():
             raise RuntimeError(f"pmtiles extract terminou sem gravar o arquivo:\n{_last_lines(done.stdout)}")
         summary = parse_dry_run(done.stdout)
