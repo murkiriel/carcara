@@ -20,12 +20,15 @@ Não publica se:
 - algum arquivo falta, não bate o tamanho ou o sha256, ou passa do limite de um arquivo de release,
 - algum pacote perdeu mais de 5% dos tiles ou dos bytes em relação ao catalogo.json publicado (--accept-drop),
 - a geração vem de um build mais antigo que o da publicada (--accept-older),
-- já existe uma release PUBLICADA com o mesmo build_id (um rascunho é retomado),
+- já existe uma release PUBLICADA com o mesmo build_id e arquivos diferentes dos do catálogo (um rascunho é
+  retomado; uma publicada IGUAL ao catálogo, de uma publicação que caiu antes do push, segue direto para o commit),
 - com --commit, o git do repositório não está com o e-mail anônimo do GitHub.
 
-Depois do push do catálogo novo, as releases antigas são apagadas: ficam a do catálogo e as anteriores mais recentes,
-config.KEEP_GENERATIONS no total. Só depois do push, porque até ali o catálogo publicado ainda aponta para a geração
-anterior. Se a limpeza falhar, vira aviso: a geração já está publicada, e a próxima publicação tenta de novo.
+Antes do push, o git faz `pull --rebase` do mesmo branch, e um push recusado é tentado mais uma vez, depois de
+sincronizar de novo. Depois do push do catálogo novo, as releases antigas são apagadas: ficam a do catálogo e as
+anteriores mais recentes, config.KEEP_GENERATIONS no total. Só depois do push, porque até ali o catálogo publicado
+ainda aponta para a geração anterior. Se a limpeza falhar, vira aviso: a geração já está publicada, e a próxima
+publicação tenta de novo.
 
 A lógica fica em carcara/publishing.py.
 """

@@ -78,7 +78,7 @@ class ReleaseTest(unittest.TestCase):
         self._tmp.cleanup()
 
     def publish(self):
-        publishing.publish_release(self.gh, TAG, self.files, "Carcará", "notas")
+        return publishing.publish_release(self.gh, TAG, self.files, "Carcará", "notas")
 
     def expected_assets(self):
         return {path.name: (path.stat().st_size, digest) for path, digest in self.files}
@@ -137,11 +137,38 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn("sha256", str(ctx.exception))
         self.assertTrue(self.gh.releases[TAG]["draft"])
 
-    def test_already_published_release_is_blocked(self):
+    def test_already_published_release_with_other_files_is_blocked(self):
         self.gh.releases[TAG] = {"draft": False, "assets": {}}
+        with self.assertRaises(publishing.ReleaseAlreadyPublished) as ctx:
+            self.publish()
+        self.assertIn("carcara-base.pmtiles", str(ctx.exception))
+        self.assertEqual(["view"], [c[1] for c in self.gh.commands])
+
+    def test_already_published_release_with_one_file_changed_is_blocked(self):
+        self.publish()
+        self.gh.releases[TAG]["assets"]["carcara-DF.pmtiles"] = (7, "0" * 64)
+        self.gh.commands.clear()
+        with self.assertRaises(publishing.ReleaseAlreadyPublished) as ctx:
+            self.publish()
+        self.assertIn("carcara-DF.pmtiles", str(ctx.exception))
+        self.assertEqual(["view"], [c[1] for c in self.gh.commands])
+
+    def test_already_published_release_with_the_same_files_is_accepted_and_untouched(self):
+        self.assertFalse(self.publish())  # a primeira vez publica
+        self.gh.commands.clear()
+        self.assertTrue(self.publish())  # a segunda reconhece e não mexe em nada
+        self.assertEqual(["view"], [c[1] for c in self.gh.commands])
+
+    def test_already_published_release_without_checksums_is_not_trusted(self):
+        self.publish()
+        self.gh.without_digest = True
         with self.assertRaises(publishing.ReleaseAlreadyPublished):
             self.publish()
-        self.assertEqual(["view"], [c[1] for c in self.gh.commands])
+
+    def test_already_published_release_with_an_extra_file_is_still_equal(self):
+        self.publish()
+        self.gh.releases[TAG]["assets"]["LEIAME.txt"] = (3, "a" * 64)
+        self.assertTrue(self.publish())
 
     def test_gh_error_shows_command_and_stderr(self):
         self.gh.fixed_error = (1, "HTTP 401: Bad credentials")
