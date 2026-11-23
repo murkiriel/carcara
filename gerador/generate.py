@@ -95,7 +95,7 @@ def _utf8_output() -> None:
     # Log redirecionado para arquivo sai na codificação do sistema e os acentos quebram; UTF-8 sempre.
     for stream in (sys.stdout, sys.stderr):
         try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
         except (AttributeError, ValueError):
             pass
 

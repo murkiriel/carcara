@@ -70,7 +70,7 @@ def prune(dry_run: bool) -> int:
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):  # acentos certos também com a saída redirecionada para arquivo
         try:
-            stream.reconfigure(encoding="utf-8", errors="replace")
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
         except (AttributeError, ValueError):
             pass
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])

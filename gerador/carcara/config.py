@@ -70,7 +70,7 @@ ASSETS_CONTENT_SHA256 = "adc3f37d6993a52f1562eb89d7a0e7b1f279bd17ca4838c9225e7df
 # no fim de cada publicação. 0 = não apaga nenhuma. CARCARA_KEEP_GENERATIONS muda. Com uma geração por semana, 12
 # dão cerca de 3 meses, a mesma janela das 3 gerações de 29 dias de antes (e o mesmo número do Andorinha).
 _keep = os.environ.get("CARCARA_KEEP_GENERATIONS")
-KEEP_GENERATIONS = int(_keep) if _keep not in (None, "") else 12
+KEEP_GENERATIONS = int(_keep) if _keep else 12
 
 # O GitHub Releases recusa arquivo a partir de 2 GiB; esta é a trava, com folga.
 MAX_ASSET_BYTES = 1_900_000_000

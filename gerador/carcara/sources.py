@@ -10,7 +10,7 @@ import json
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from . import config, net
 from .util import file_hash
@@ -23,7 +23,7 @@ _BUILD_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.pmtiles$")
 _REQUIRED_BUILD_FIELDS = ("key", "size", "b3sum", "uploaded", "version")
 
 
-def latest_build() -> Dict[str, object]:
+def latest_build() -> Dict[str, Any]:
     """A entrada mais recente do índice de builds: {key, url, size, b3sum, uploaded, version}."""
     text = net.fetch_text(config.BUILDS_INDEX_URL, delay=RETRY_DELAY)
     try:

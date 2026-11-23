@@ -158,7 +158,7 @@ def parse_header(header_json: str, show_text: str) -> Header:
         return Header(tile_type=str(data["tile_type"]), tile_compression=str(data["tile_compression"]),
                       minzoom=int(data["minzoom"]), maxzoom=int(data["maxzoom"]), bounds=bounds,
                       clustered=clustered.group(1) == "true",
-                      **{name: int(match.group(1)) for name, match in counts.items()})
+                      **{name: int(match.group(1)) for name, match in counts.items() if match})
     except (ValueError, KeyError, TypeError) as e:
         raise ValueError(f"cabeçalho do pmtiles em formato inesperado ({e.__class__.__name__}: {e})") from e
 

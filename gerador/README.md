@@ -47,6 +47,16 @@ os próprios testes sobem. A ferramenta `pmtiles` é simulada na maior parte dos
 `tests/test_extraction_real.py` usam o binário de verdade sobre um arquivo pequeno do repositório
 (`tests/fixtures/bairro.pmtiles`) e são pulados, com o motivo, se o binário da versão fixada não for encontrado.
 
+O CI (`testes.yml`) também roda o estilo e os tipos, com as ferramentas de `requirements-dev.txt` (o `ruff` e o `mypy`,
+fixados com hash, mais as dependências da geração nas mesmas versões; ele é gerado do `requirements-dev.in`, e o
+comando está no topo dele):
+
+```
+pip install --require-hashes -r requirements-dev.txt
+python -m ruff check     # configuração em ruff.toml: o código e os testes
+python -m mypy           # configuração em mypy.ini: carcara, scripts e generate.py
+```
+
 ## Gerar os pacotes
 
 ```

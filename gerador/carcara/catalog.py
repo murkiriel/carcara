@@ -37,7 +37,7 @@ import subprocess
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from . import config, mvt, packs, resources, sources
 
@@ -91,7 +91,7 @@ def tiles_bbox(bounds, zoom: int) -> List[float]:
             math.ceil(tile_north * 1e4) / 1e4, math.ceil(tile_east * 1e4) / 1e4]
 
 
-def _country_bounds(polygons: Dict[str, object]):
+def _country_bounds(polygons: Dict[str, Any]):
     boxes = [polygon.bounds for polygon in polygons.values()]
     return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
 
@@ -104,7 +104,7 @@ def _entry(pack: dict, area_bounds) -> dict:
 
 
 def build_catalog(build: Dict[str, object], generated: Dict[str, dict], resources_pack: Dict[str, object],
-                  polygons: Dict[str, object], osm_timestamp: str, built_at: Optional[str] = None,
+                  polygons: Dict[str, Any], osm_timestamp: str, built_at: Optional[str] = None,
                   generator_commit: Optional[str] = None, generator_commit_full: Optional[str] = None) -> dict:
     """O catálogo de uma geração: `generated` é o que o `packs.generate` devolve; `polygons`, a malha das UFs.
     `generator_commit` (curto) e `generator_commit_full` (40 dígitos) vêm do git quando não são dados; um SHA completo em

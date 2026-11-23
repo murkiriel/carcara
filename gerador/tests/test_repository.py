@@ -98,6 +98,44 @@ class LockedRequirementsTest(unittest.TestCase):
                       "-o gerador/requirements.txt", head)
 
 
+class DevRequirementsTest(unittest.TestCase):
+    """O requirements-dev.txt (ruff e mypy do CI, mais as dependências da geração) é travado como o da geração e não
+    pode divergir dele: o CI tem de testar com as versões que a geração usa."""
+
+    GENERATOR = REPO / "gerador"
+
+    def setUp(self):
+        self.direct = (self.GENERATOR / "requirements-dev.in").read_text(encoding="utf-8")
+        self.locked = (self.GENERATOR / "requirements-dev.txt").read_text(encoding="utf-8")
+        self.generation = (self.GENERATOR / "requirements.txt").read_text(encoding="utf-8")
+
+    def test_the_tools_are_pinned_in_the_input_file(self):
+        pinned = LockedRequirementsTest.requirements(self.direct)
+        self.assertEqual({"ruff", "mypy"}, set(pinned))
+
+    def test_the_lock_has_the_tools_in_the_pinned_version(self):
+        locked = LockedRequirementsTest.requirements(self.locked)
+        for name, version in LockedRequirementsTest.requirements(self.direct).items():
+            self.assertEqual(version, locked.get(name), name)
+
+    def test_the_generation_packages_keep_the_generation_versions(self):
+        locked = LockedRequirementsTest.requirements(self.locked)
+        for name, version in LockedRequirementsTest.requirements(self.generation).items():
+            self.assertEqual(version, locked.get(name), name)
+
+    def test_every_locked_package_has_an_exact_version_and_a_hash(self):
+        blocks = re.split(r"\n(?=[A-Za-z0-9])", self.locked)
+        packages = [block for block in blocks if re.match(r"^[A-Za-z0-9]", block)]
+        self.assertTrue(packages)
+        for block in packages:
+            self.assertRegex(block, r"^[A-Za-z0-9][A-Za-z0-9._-]*==\S+ \\\n", block.splitlines()[0])
+            self.assertRegex(block, r"--hash=sha256:[0-9a-f]{64}", block.splitlines()[0])
+
+    def test_the_lock_says_how_to_regenerate_it(self):
+        head = "\n".join(self.locked.splitlines()[:3])
+        self.assertIn("pip compile requirements-dev.in --generate-hashes --python-version 3.12", head)
+
+
 class IgnoredDataTest(unittest.TestCase):
     def test_generated_data_stays_out_of_git(self):
         self.assertIn("gerador/data/", (REPO / ".gitignore").read_text(encoding="utf-8").splitlines())

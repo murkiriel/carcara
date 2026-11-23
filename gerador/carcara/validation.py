@@ -17,12 +17,11 @@ Cada trava devolve a lista dos problemas que achou, em frases. Uma geração só
 """
 from __future__ import annotations
 
-import io
 import json
 import struct
 import tarfile
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from . import config, extraction, mvt, packs, resources, styles
 
@@ -97,12 +96,12 @@ def _covers(bounds: Tuple[float, float, float, float], area: Tuple[float, float,
     return west <= min_lon + slack and south <= min_lat + slack and east >= max_lon - slack and north >= max_lat - slack
 
 
-def _country_bounds(polygons: Dict[str, object]) -> Tuple[float, float, float, float]:
+def _country_bounds(polygons: Dict[str, Any]) -> Tuple[float, float, float, float]:
     boxes = [polygon.bounds for polygon in polygons.values()]
     return (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
 
 
-def check_headers(dist: Path, generated: Dict[str, dict], polygons: Dict[str, object]) -> List[str]:
+def check_headers(dist: Path, generated: Dict[str, dict], polygons: Dict[str, Any]) -> List[str]:
     problems = []
     for name, path, maxzoom in _existing_files(dist, generated):
         try:
@@ -165,7 +164,7 @@ def check_content(dist: Path, generated: Dict[str, dict]) -> List[str]:
     return problems
 
 
-def neighbours(polygons: Dict[str, object], states: List[str]) -> List[Tuple[str, str]]:
+def neighbours(polygons: Dict[str, Any], states: List[str]) -> List[Tuple[str, str]]:
     """Os pares de UFs de `states` que fazem divisa, em ordem."""
     grown = {state: polygons[state].buffer(_TOUCH) for state in states if state in polygons}
     ordered = sorted(grown)
@@ -177,7 +176,7 @@ def border_point(a, b):
     return a.buffer(_TOUCH).intersection(b.buffer(_TOUCH)).representative_point()
 
 
-def check_borders(dist: Path, generated: Dict[str, dict], polygons: Dict[str, object], states: List[str]) -> List[str]:
+def check_borders(dist: Path, generated: Dict[str, dict], polygons: Dict[str, Any], states: List[str]) -> List[str]:
     problems = []
     for a, b in neighbours(polygons, [state for state in states if state in generated]):
         path_a, path_b = dist / str(generated[a]["file"]), dist / str(generated[b]["file"])
@@ -197,7 +196,7 @@ def check_borders(dist: Path, generated: Dict[str, dict], polygons: Dict[str, ob
                                 f"{' e '.join(missing)}")
             elif tile_a != tile_b:
                 problems.append(f"trava divisa: {a} e {b}: o tile de divisa {zoom}/{x}/{y} é diferente nos dois "
-                                f"pacotes ({len(tile_a)} e {len(tile_b)} bytes)")
+                                f"pacotes ({len(tile_a or b'')} e {len(tile_b or b'')} bytes)")
     return problems
 
 
@@ -221,11 +220,11 @@ def check_sizes(dist: Path, generated: Dict[str, dict], resources_pack: Optional
 
 
 def _drop(label: str, new: dict, old: Optional[dict]) -> List[str]:
-    found = []
+    found: List[str] = []
     if not old:
         return found
     for key, unit in (("tiles", "tiles"), ("bytes", "bytes")):
-        before, now = old.get(key), new.get(key)
+        before, now = old.get(key), new[key]
         if isinstance(before, (int, float)) and before > 0 and now < before * (1 - config.MAX_DROP):
             found.append(f"{label} perdeu {100 * (before - now) / before:.1f}% dos {unit} em relação à geração "
                          f"publicada ({before} -> {now})")
@@ -324,7 +323,11 @@ def check_resources(dist: Path, resources_pack: Optional[dict]) -> List[str]:
     path = dist / str(resources_pack["file"])
     try:
         with tarfile.open(path, "r:gz") as tar:
-            files = {member.name: tar.extractfile(member).read() for member in tar if member.isfile()}
+            files = {}
+            for member in tar:
+                stream = tar.extractfile(member) if member.isfile() else None
+                if stream is not None:
+                    files[member.name] = stream.read()
     except (tarfile.TarError, OSError, EOFError) as e:
         return [f"trava recursos: {path.name} não abre ({e.__class__.__name__}: {e})"]
     found = []
@@ -349,7 +352,7 @@ def check_resources(dist: Path, resources_pack: Optional[dict]) -> List[str]:
 
 
 def validate(dist: Path, generated: Dict[str, dict], resources_pack: Optional[dict], build: dict,
-             polygons: Dict[str, object], states: List[str], light: bool, published: Optional[dict] = None,
+             polygons: Dict[str, Any], states: List[str], light: bool, published: Optional[dict] = None,
              accept_drop: bool = False, log: Callable[[str], None] = print) -> List[str]:
     """Roda todas as travas sobre a geração em `dist`. Devolve os problemas; lista vazia = publicável."""
     checks = [

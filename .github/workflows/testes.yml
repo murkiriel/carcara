@@ -1,5 +1,6 @@
-# Testes do gerador a cada push e pull request. Só os testes: nada de recortar o build da Protomaps nem de publicar
-# aqui (isso é o workflow de geração). Nenhum teste usa a rede além do servidor local que os próprios testes sobem.
+# Testes, estilo (ruff) e tipos (mypy) do gerador a cada push e pull request. Nada de recortar o build da Protomaps
+# nem de publicar aqui (isso é o workflow de geração). Nenhum teste usa a rede além do servidor local que os próprios
+# testes sobem.
 name: testes
 
 on:
@@ -20,12 +21,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      # Tudo fixado e com hash: as dependências da geração (requirements.txt) e as ferramentas de verificação, que não
+      # entram na geração (requirements-dev.txt, gerado do requirements-dev.in com as mesmas versões do outro).
       - name: Dependências
-        run: pip install --require-hashes -r requirements.txt
+        run: pip install --require-hashes -r requirements-dev.txt
       - name: Ferramenta pmtiles (versão fixada, sha256 conferido)
         run: python scripts/install_pmtiles.py --dest "$RUNNER_TEMP/pmtiles"
       - name: Testes
         run: python -m unittest discover -s tests -t . -v
+      - name: Estilo (ruff)
+        run: python -m ruff check
+      - name: Tipos (mypy)
+        run: python -m mypy
       # Os estilos de estilos/gerado/ são o que estilos/gerar.mjs produz com as versões do package-lock.json
       # (o npm ci confere a integridade de cada pacote). O Node é o que já vem na imagem do executor.
       - name: Estilos conferidos com o gerador

@@ -16,7 +16,7 @@ import hashlib
 import io
 import tarfile
 from pathlib import Path
-from typing import Dict, Iterator, List
+from typing import Any, Dict, Iterator, List
 
 from . import config, net, styles
 from .util import file_hash
@@ -139,7 +139,7 @@ def write_archive(files: Dict[str, bytes], dest: Path) -> None:
                     tar.addfile(info, io.BytesIO(files[name]))
 
 
-def build(dist: Path) -> Dict[str, object]:
+def build(dist: Path) -> Dict[str, Any]:
     """Monta `carcara-recursos.tar.gz` em `dist`. Devolve {path, file, bytes, sha256, revision, glyph_files,
     sprite_files, style_files}."""
     revision = config.ASSETS_REVISION

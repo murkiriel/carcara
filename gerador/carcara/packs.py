@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 from . import config, extraction, regions
 from .util import file_hash
@@ -31,7 +31,7 @@ def light_file(state: str) -> str:
     return f"carcara-{state}-leve.pmtiles"
 
 
-def _record(path: Path, summary: extraction.Estimate, maxzoom: int, seconds: float) -> Dict[str, object]:
+def _record(path: Path, summary: extraction.Estimate, maxzoom: int, seconds: float) -> Dict[str, Any]:
     """Confere o arquivo recém-recortado e devolve o que se sabe dele."""
     extraction.verify(path)
     header = extraction.header(path)
@@ -44,7 +44,7 @@ def _record(path: Path, summary: extraction.Estimate, maxzoom: int, seconds: flo
             "transfer_bytes": summary.transfer_bytes, "requests": summary.requests, "seconds": round(seconds, 1)}
 
 
-def _reusable(dist: Path, pack: Optional[Dict[str, object]]) -> bool:
+def _reusable(dist: Path, pack: Optional[Dict[str, Any]]) -> bool:
     """O pacote anotado ainda está no disco, do mesmo tamanho?"""
     if not pack:
         return False
@@ -52,7 +52,7 @@ def _reusable(dist: Path, pack: Optional[Dict[str, object]]) -> bool:
     return path.is_file() and path.stat().st_size == pack["bytes"]
 
 
-def _load_manifest(dist: Path, build: Dict[str, object]) -> Dict[str, Dict[str, object]]:
+def _load_manifest(dist: Path, build: Dict[str, object]) -> Dict[str, Dict[str, Any]]:
     """Os pacotes já feitos deste build. Se o que há no disco é de outro build, apaga tudo e começa de novo."""
     path = dist / MANIFEST
     try:
@@ -66,7 +66,7 @@ def _load_manifest(dist: Path, build: Dict[str, object]) -> Dict[str, Dict[str, 
     return {}
 
 
-def _save_manifest(dist: Path, build: Dict[str, object], done: Dict[str, Dict[str, object]]) -> None:
+def _save_manifest(dist: Path, build: Dict[str, object], done: Dict[str, Dict[str, Any]]) -> None:
     text = json.dumps({"build": build, "packs": done}, ensure_ascii=False, indent=2) + "\n"
     (dist / MANIFEST).write_text(text, encoding="utf-8")
 
@@ -91,7 +91,7 @@ def _extract_with_retry(source: str, dest: Path, maxzoom: int, region: Optional[
     raise AssertionError("inalcançável")  # o laço sempre devolve ou lança
 
 
-def _cut(source: str, dest: Path, maxzoom: int, region: Optional[Path]) -> Dict[str, object]:
+def _cut(source: str, dest: Path, maxzoom: int, region: Optional[Path]) -> Dict[str, Any]:
     start = time.monotonic()
     summary = _extract_with_retry(source, dest, maxzoom, region)
     extraction.set_attribution(dest, config.EMBEDDED_ATTRIBUTION)  # antes de medir: o sha256 é o do arquivo final
@@ -99,7 +99,7 @@ def _cut(source: str, dest: Path, maxzoom: int, region: Optional[Path]) -> Dict[
 
 
 def generate(build: Dict[str, object], region_paths: Dict[str, Path], states: List[str], dist: Path,
-             light: bool = True) -> Dict[str, Dict[str, object]]:
+             light: bool = True) -> Dict[str, Dict[str, Any]]:
     """Recorta os pacotes de `states` e a base. Devolve {UF ou "base": pacote}; o leve vai em `pacote["light"]`."""
     unknown = [state for state in states if state not in config.STATES]
     if unknown:
@@ -111,7 +111,7 @@ def generate(build: Dict[str, object], region_paths: Dict[str, Path], states: Li
     for name in [*states, BASE]:
         is_base = name == BASE
         pack = done.get(name)
-        if not _reusable(dist, pack):
+        if pack is None or not _reusable(dist, pack):
             file_name = BASE_FILE if is_base else state_file(name)
             maxzoom = config.BASE_MAX_ZOOM if is_base else config.MAX_ZOOM
             region = region_paths[regions.COUNTRY if is_base else name]

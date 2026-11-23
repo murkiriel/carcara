@@ -11,14 +11,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Dict
+from typing import Any, Dict
 
 from . import config
 
 COUNTRY = "brasil"
 
 
-def state_polygons(mesh: Path) -> Dict[str, object]:
+def state_polygons(mesh: Path) -> Dict[str, Any]:
     """{UF: geometria shapely} da malha do IBGE."""
     from shapely.geometry import shape
 
@@ -36,7 +36,7 @@ def with_margin(geometry, margin: float):
     return geometry.buffer(margin)
 
 
-def brazil(polygons: Dict[str, object], margin: float):
+def brazil(polygons: Dict[str, Any], margin: float):
     """O país inteiro: a união das UFs, com a margem."""
     from shapely.ops import unary_union
 

@@ -254,7 +254,7 @@ def problems(name: str, data: bytes, files: Dict[str, bytes]) -> List[str]:
     if not isinstance(layers, list) or not layers:
         return found + [f"{name}: não tem camadas"]
     ids = [layer.get("id") for layer in layers if isinstance(layer, dict)]
-    repeated = sorted({layer_id for layer_id in ids if ids.count(layer_id) > 1})
+    repeated = sorted({layer_id for layer_id in ids if ids.count(layer_id) > 1}, key=str)  # None não compara com str
     if len(ids) != len(layers) or repeated:
         found.append(f"{name}: camadas sem id ou repetidas: {', '.join(map(str, repeated))}")
 

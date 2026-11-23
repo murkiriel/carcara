@@ -44,7 +44,7 @@ class RunnerTest(unittest.TestCase):
     def test_each_action_has_a_single_pin(self):
         """A mesma action no mesmo commit em todos os workflows: subir a versão é trocar todas juntas."""
         pins = {}
-        for name, text in workflows().items():
+        for _name, text in workflows().items():
             for action, sha, tag in re.findall(r"uses:\s*([\w-]+/[\w-]+)@(\S+)\s*#\s*(\S+)", text):
                 pins.setdefault(action, set()).add((sha, tag))
         self.assertTrue(pins)
@@ -52,12 +52,14 @@ class RunnerTest(unittest.TestCase):
             self.assertEqual(1, len(found), f"{action}: {sorted(found)}")
 
     def test_dependencies_are_installed_only_with_hashes(self):
-        """Todo `pip install` dos workflows instala o requirements.txt travado e confere o hash de cada pacote
-        (decisão D14): nada é resolvido de novo na hora."""
+        """Todo `pip install` dos workflows instala um requirements travado (o da geração ou o das ferramentas de
+        verificação) e confere o hash de cada pacote (decisão D14): nada é resolvido de novo na hora."""
+        allowed = {"run: pip install --require-hashes -r requirements.txt",
+                   "run: pip install --require-hashes -r requirements-dev.txt"}
         for name, text in workflows().items():
             installs = [line.strip() for line in code_lines(text) if "pip install" in line]
             for line in installs:
-                self.assertEqual("run: pip install --require-hashes -r requirements.txt", line, f"{name}: {line}")
+                self.assertIn(line, allowed, f"{name}: {line}")
 
 
 class TestsWorkflowTest(unittest.TestCase):
@@ -75,7 +77,13 @@ class TestsWorkflowTest(unittest.TestCase):
         self.assertNotIn("wget", self.code)
 
     def test_installs_the_pinned_requirements(self):
-        self.assertIn("pip install --require-hashes -r requirements.txt", self.code)
+        # O requirements-dev.txt traz as dependências da geração nas mesmas versões, mais o ruff e o mypy.
+        self.assertIn("pip install --require-hashes -r requirements-dev.txt", self.code)
+
+    def test_checks_style_and_types_of_the_code_and_of_the_tests(self):
+        # Sem caminhos na linha de comando: o que cada ferramenta confere fica em ruff.toml e mypy.ini.
+        self.assertRegex(self.code, r"run: python -m ruff check\n")
+        self.assertRegex(self.code, r"run: python -m mypy\n")
 
     def test_can_only_read_the_repository(self):
         self.assertRegex(self.code, r"permissions:\n\s+contents: read")
