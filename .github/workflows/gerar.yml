@@ -97,7 +97,10 @@ jobs:
           free -h
           echo "CPUs: $(nproc)"
 
+      # O id é para o passo "Publicar" ler a saída nada_novo: com o build já publicado, o generate.py termina com
+      # sucesso sem baixar nada e não há o que publicar.
       - name: Gerar
+        id: gerar
         run: |
           mkdir -p data
           ( while true; do
@@ -125,7 +128,7 @@ jobs:
           retention-days: 14
 
       - name: Publicar
-        if: env.PUBLISH == 'true'
+        if: env.PUBLISH == 'true' && steps.gerar.outputs.nada_novo != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

@@ -1,7 +1,9 @@
 import json
+import os
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -12,6 +14,10 @@ from carcara import (catalog, config, extraction, packs, pmtiles_tool, regions, 
 
 BUILD = {"key": "20261001.pmtiles", "url": "https://exemplo.invalid/20261001.pmtiles", "size": 1,
          "b3sum": "2b7e7669" + "0" * 56, "uploaded": "2026-10-01T08:53:09.033Z", "version": "4.15.2"}
+
+
+# O relógio dos testes de geração: um dia depois do build de BUILD.
+NOW = datetime(2026, 10, 2, 9, 0, tzinfo=timezone.utc)
 
 
 class StatesOptionTest(unittest.TestCase):
@@ -82,10 +88,10 @@ class RunTest(unittest.TestCase):
         mock.patch.stopall()
         self._tmp.cleanup()
 
-    def run_generation(self, states=("DF",), accept_drop=False):
+    def run_generation(self, states=("DF",), accept_drop=False, now=NOW):
         recorder = run_record.RunRecorder(self.data, interval=3600)
         try:
-            return generate.run(list(states), recorder, light=True, accept_drop=accept_drop)
+            return generate.run(list(states), recorder, light=True, accept_drop=accept_drop, now=now)
         finally:
             recorder.save(self.data / "dist" / "geracao.json", "teste")
 
@@ -170,6 +176,71 @@ class RunTest(unittest.TestCase):
         record = json.loads((self.data / "dist" / "geracao.json").read_text(encoding="utf-8"))
         self.assertTrue(record["partial"])
 
+    def publish_catalog(self, **fields):
+        (self.data / "repo").mkdir(exist_ok=True)
+        catalog_published = {"build_id": "2026-09-02-aaaaaaaa", "states": {}, "source": {"checksum": "f" * 64}}
+        catalog_published.update(fields)
+        (self.data / "repo" / "catalogo.json").write_text(json.dumps(catalog_published), encoding="utf-8")
+
+    def test_build_already_published_is_nothing_new_and_downloads_nothing(self):
+        self.publish_catalog(build_id="2026-10-01-2b7e7669")
+        with self.assertRaises(generate.NothingNew) as ctx:
+            self.run_generation(states=sorted(config.STATES))
+        self.assertIn("nada novo", str(ctx.exception))
+        self.assertIn("2026-10-01", str(ctx.exception))
+        self.assertEqual(["pmtiles_tool.require", "sources.ibge_mesh", "regions.write_regions", "sources.latest_build"],
+                         self.order)  # nenhum recorte, nenhum recurso, nenhuma validação
+        packs.generate.assert_not_called()
+
+    def test_same_build_is_recognised_by_the_checksum_too(self):
+        self.publish_catalog(build_id="2026-10-01-outro", source={"checksum": BUILD["b3sum"]})
+        with self.assertRaises(generate.NothingNew):
+            self.run_generation(states=sorted(config.STATES))
+
+    def test_nothing_new_is_still_recorded(self):
+        self.publish_catalog(build_id="2026-10-01-2b7e7669")
+        with self.assertRaises(generate.NothingNew):
+            self.run_generation(states=sorted(config.STATES))
+        record = json.loads((self.data / "dist" / "geracao.json").read_text(encoding="utf-8"))
+        self.assertEqual("2026-10-01-2b7e7669", record["build_id"])
+        self.assertEqual(["prepare"], [s["stage"] for s in record["stages"]])
+        self.assertEqual("ok", record["stages"][0]["status"])
+
+    def test_newer_build_than_the_published_one_is_generated(self):
+        self.publish_catalog()
+        self.run_generation(states=sorted(config.STATES))
+        packs.generate.assert_called_once()
+
+    def test_no_published_catalog_is_generated(self):
+        self.run_generation(states=sorted(config.STATES))
+        packs.generate.assert_called_once()
+
+    def test_partial_generation_of_the_published_build_still_runs(self):
+        # --states é para desenvolver: pular deixaria quem testa sem como gerar o build que já saiu.
+        self.publish_catalog(build_id="2026-10-01-2b7e7669")
+        self.run_generation(states=("DF",))
+        packs.generate.assert_called_once()
+
+    def test_build_older_than_the_limit_stops_before_downloading(self):
+        late = datetime(2026, 10, 6, 9, 0, tzinfo=timezone.utc)  # o build é de 01/10 08:53: 5 dias
+        with self.assertRaises(RuntimeError) as ctx:
+            self.run_generation(now=late)
+        message = str(ctx.exception)
+        self.assertIn("2026-10-01", message)
+        self.assertIn("a Protomaps parou?", message)
+        packs.generate.assert_not_called()
+
+    def test_age_is_checked_before_the_published_build_is_compared(self):
+        # Protomaps parada e catálogo igual ao build velho: tem de ficar vermelho, não "nada novo".
+        self.publish_catalog(build_id="2026-10-01-2b7e7669")
+        with self.assertRaises(RuntimeError) as ctx:
+            self.run_generation(states=sorted(config.STATES), now=datetime(2026, 10, 20, tzinfo=timezone.utc))
+        self.assertNotIsInstance(ctx.exception, generate.NothingNew)
+
+    def test_build_at_the_limit_still_goes(self):
+        self.run_generation(now=datetime(2026, 10, 5, 8, 0, tzinfo=timezone.utc))  # 3 dias e 23 h
+        packs.generate.assert_called_once()
+
 
 class MarkerTest(unittest.TestCase):
     def setUp(self):
@@ -206,6 +277,30 @@ class MarkerTest(unittest.TestCase):
         record = json.loads((self.data / "dist" / "geracao.json").read_text(encoding="utf-8"))
         self.assertEqual("failed: validation", record["result"])
         self.assertEqual(["trava tamanho: carcara-MG.pmtiles tem 2.10 GB"], record["problems"])
+
+    def test_nothing_new_ends_well_without_the_marker_and_tells_the_workflow(self):
+        output = self.data / "saida-do-passo.txt"
+        with mock.patch.object(generate, "run", side_effect=generate.NothingNew("nada novo: o build de 2026-10-01")), \
+                mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+            self.assertEqual(0, generate.main([]))
+        self.assertFalse((self.data / "dist" / config.IN_PROGRESS_MARKER).exists())
+        self.assertEqual("nada_novo=true\n", output.read_text(encoding="utf-8"))
+        record = json.loads((self.data / "dist" / "geracao.json").read_text(encoding="utf-8"))
+        self.assertEqual("ok: nada novo", record["result"])
+        self.assertFalse((self.data / "dist" / "catalogo.json").exists())
+
+    def test_nothing_new_without_the_workflow_only_prints(self):
+        with mock.patch.object(generate, "run", side_effect=generate.NothingNew("nada novo")), \
+                mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("GITHUB_OUTPUT", None)
+            self.assertEqual(0, generate.main([]))
+
+    def test_a_generation_that_produces_something_leaves_no_output(self):
+        output = self.data / "saida-do-passo.txt"
+        with mock.patch.object(generate, "run", return_value="geração de teste"), \
+                mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+            generate.main(["--states", "DF"])
+        self.assertFalse(output.exists())
 
     def test_accept_drop_is_passed_on(self):
         with mock.patch.object(generate, "run", return_value="geração de teste") as run:

@@ -3,6 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -18,6 +19,58 @@ def fake_mesh(exclude=()) -> bytes:
                  "geometry": {"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}}
                 for code in config.IBGE_STATE_CODES if code not in exclude]
     return json.dumps({"type": "FeatureCollection", "features": features}).encode()
+
+
+BUILD = {"key": "20261001.pmtiles", "url": "https://exemplo.invalid/20261001.pmtiles", "size": 1,
+         "b3sum": "2b7e7669" + "0" * 56, "uploaded": "2026-10-01T08:53:09.033Z", "version": "4.15.2"}
+
+
+class BuildAgeTest(unittest.TestCase):
+    """sources.check_build_age: com o relógio injetado, nunca o de verdade."""
+
+    def check(self, now, build=BUILD):
+        sources.check_build_age(build, now)
+
+    def test_fresh_build_passes(self):
+        self.check(datetime(2026, 10, 1, 20, 0, tzinfo=timezone.utc))
+
+    def test_limit_is_in_the_config(self):
+        self.assertEqual(4, config.MAX_BUILD_AGE_DAYS)
+
+    def test_build_just_inside_the_limit_passes(self):
+        self.check(datetime(2026, 10, 5, 8, 53, tzinfo=timezone.utc))  # 3 dias, 23 h e 59 min
+
+    def test_old_build_fails_saying_the_date_and_asking_about_protomaps(self):
+        with self.assertRaises(RuntimeError) as ctx:
+            self.check(datetime(2026, 10, 6, 9, 0, tzinfo=timezone.utc))
+        self.assertIn("o build mais novo da Protomaps é de 2026-10-01", str(ctx.exception))
+        self.assertIn("a Protomaps parou?", str(ctx.exception))
+
+    def test_unreadable_date_fails(self):
+        with self.assertRaises(RuntimeError):
+            self.check(datetime(2026, 10, 2, tzinfo=timezone.utc), dict(BUILD, uploaded="ontem"))
+
+    def test_without_the_injected_clock_the_real_one_is_used(self):
+        with self.assertRaises(RuntimeError):  # 2026-10-01 já é velho para o relógio de verdade
+            sources.check_build_age(BUILD)
+
+
+class PublishedBuildTest(unittest.TestCase):
+    def test_no_published_catalog_means_something_new(self):
+        self.assertFalse(sources.already_published(BUILD, None))
+
+    def test_same_build_id(self):
+        self.assertTrue(sources.already_published(BUILD, {"build_id": "2026-10-01-2b7e7669"}))
+
+    def test_same_checksum(self):
+        self.assertTrue(sources.already_published(BUILD, {"build_id": "x", "source": {"checksum": BUILD["b3sum"]}}))
+
+    def test_newer_build(self):
+        published = {"build_id": "2026-09-30-aaaaaaaa", "source": {"checksum": "a" * 64}}
+        self.assertFalse(sources.already_published(BUILD, published))
+
+    def test_catalog_without_source_does_not_break(self):
+        self.assertFalse(sources.already_published(BUILD, {"build_id": "2026-09-30-aaaaaaaa", "source": None}))
 
 
 class MeshTest(unittest.TestCase):

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -55,6 +56,31 @@ def build_id(build: Dict[str, object]) -> str:
     if not _BUILD_ID.match(identifier):
         raise ValueError(f"não dá para nomear a geração a partir deste build: {build}")
     return identifier
+
+
+def check_build_age(build: Dict[str, object], now: Optional[datetime] = None) -> None:
+    """Falha se o build mais novo do índice tem mais de `config.MAX_BUILD_AGE_DAYS` dias (`now` injetável nos
+    testes). Sem isto, uma Protomaps parada viraria uma "geração de domingo" com dados de dias atrás e a data de hoje."""
+    now = now or datetime.now(timezone.utc)
+    try:
+        uploaded = datetime.fromisoformat(str(build["uploaded"]).replace("Z", "+00:00"))
+    except ValueError as e:
+        raise RuntimeError(f"a data do build não é legível: {build['uploaded']!r}") from e
+    if uploaded.tzinfo is None:
+        uploaded = uploaded.replace(tzinfo=timezone.utc)
+    age = now - uploaded
+    if age > timedelta(days=config.MAX_BUILD_AGE_DAYS):
+        raise RuntimeError(f"o build mais novo da Protomaps é de {str(build['uploaded'])[:10]} (há {age.days} dias, "
+                           f"o limite é {config.MAX_BUILD_AGE_DAYS}); a Protomaps parou?")
+
+
+def already_published(build: Dict[str, object], published: Optional[dict]) -> bool:
+    """O catálogo publicado já é feito deste mesmo build? Vale o nome da geração ou o b3sum do build."""
+    if not published:
+        return False
+    source = published.get("source")
+    checksum = source.get("checksum") if isinstance(source, dict) else None
+    return published.get("build_id") == build_id(build) or checksum == build["b3sum"]
 
 
 def mesh_problem(path: Path) -> Optional[str]:

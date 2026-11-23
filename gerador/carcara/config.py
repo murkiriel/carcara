@@ -21,6 +21,11 @@ BUILD_BASE_URL = "https://build.protomaps.com/"
 # recusado: estilos escritos para a 4 podem não desenhar nada de um tile da 5.
 TILESET_MAJOR_VERSION = 4
 
+# Idade máxima do build mais novo do índice, em dias. Os builds chegam a pular um ou dois dias, mas, com mais que
+# isto, a Protomaps provavelmente parou: publicar seria entregar dados velhos com a data de hoje. A geração falha, de
+# propósito, para o job ficar vermelho e a issue "Geração falhando" avisar.
+MAX_BUILD_AGE_DAYS = 4
+
 # A versão da especificação PMTiles dos arquivos (o byte 7 do cabeçalho, depois de "PMTiles"): a 3, a que o `pmtiles`
 # fixado abaixo escreve. Vai para o contrato de catálogo (docs/CATALOGO.md).
 PMTILES_SPEC_VERSION = 3

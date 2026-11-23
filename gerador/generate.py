@@ -12,11 +12,17 @@ de novo continua de onde parou.
 
 Se uma trava barra, o comando termina com código 1, lista os problemas, deixa a marca GERACAO_EM_ANDAMENTO e não
 escreve o catálogo.
+
+Antes de baixar qualquer coisa, a etapa prepare confere o build escolhido: com mais de config.MAX_BUILD_AGE_DAYS dias,
+a geração falha ("a Protomaps parou?"); se o catálogo publicado já é deste build, não há o que gerar, e o comando
+termina com sucesso e sem escrever o catálogo. No GitHub Actions, grava nada_novo=true em $GITHUB_OUTPUT, para o
+workflow pular a publicação. Geração parcial (--states) nunca pula: é para desenvolver.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 from datetime import datetime, timezone
@@ -42,6 +48,10 @@ class ValidationFailed(Exception):
     def __init__(self, problems: List[str]) -> None:
         super().__init__(f"{len(problems)} problema(s) na validação")
         self.problems = problems
+
+
+class NothingNew(Exception):
+    """O build escolhido já é o da geração publicada: não há o que gerar. Não é erro."""
 
 
 def parse_states(option: Optional[str]) -> List[str]:
@@ -90,8 +100,10 @@ def _utf8_output() -> None:
             pass
 
 
-def run(states: List[str], recorder: run_record.RunRecorder, light: bool, accept_drop: bool = False) -> str:
-    """As etapas da geração. Devolve o resumo de uma linha; lança ValidationFailed se uma trava barrar."""
+def run(states: List[str], recorder: run_record.RunRecorder, light: bool, accept_drop: bool = False,
+        now: Optional[datetime] = None) -> str:
+    """As etapas da geração. Devolve o resumo de uma linha; lança ValidationFailed se uma trava barrar e NothingNew
+    se o build já está publicado. `now` (o relógio da trava de idade do build) é injetável nos testes."""
     partial = sorted(states) != sorted(config.STATES)
     with recorder.stage("prepare"):
         pmtiles_tool.require()
@@ -99,11 +111,17 @@ def run(states: List[str], recorder: run_record.RunRecorder, light: bool, accept
         mesh = sources.ibge_mesh()
         region_paths = regions.write_regions(mesh, config.REGIONS)
         build = sources.latest_build()
+        sources.check_build_age(build, now)  # antes de baixar: build velho é a Protomaps parada, e isso é falha
         build_id = sources.build_id(build)
         published = published_catalog()
         print(f"[gerar] geração {build_id}: build {build['key']} ({build['uploaded']}, esquema {build['version']})")
+        # Sem isto, o domingo sem build novo baixaria 4,9 GB, geraria tudo e só no fim a publicação recusaria
+        # (a release já existe), com o job vermelho e a issue aberta à toa.
+        nothing_new = not partial and sources.already_published(build, published)
     recorder.note("build_id", build_id)
     recorder.note("build", build)
+    if nothing_new:
+        raise NothingNew(f"nada novo: o build de {str(build['uploaded'])[:10]} já está publicado ({build_id})")
     recorder.note("states", states)
     recorder.note("partial", partial)
     with recorder.stage("packs"):
@@ -138,6 +156,14 @@ def run(states: List[str], recorder: run_record.RunRecorder, light: bool, accept
     return summary + ("; geração parcial, não publicável" if partial else "")
 
 
+def write_output(name: str, value: str) -> None:
+    """Grava `nome=valor` em $GITHUB_OUTPUT (só existe no GitHub Actions); os passos seguintes leem pelo `id`."""
+    path = os.environ.get("GITHUB_OUTPUT")
+    if path:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(f"{name}={value}\n")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     _utf8_output()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -162,6 +188,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         summary = run(states, recorder, light=config.LIGHT_PACKS and not args.no_light, accept_drop=args.accept_drop)
         result = "ok"
+    except NothingNew as e:
+        # Sucesso sem catálogo novo: nada a validar nem a publicar, e a marca de geração em andamento não vale.
+        result = "ok: nada novo"
+        print(f"[gerar] {e}")
+        write_output("nada_novo", "true")
+        marker.unlink(missing_ok=True)
+        return 0
     except ValidationFailed as e:
         result = "failed: validation"
         recorder.note("problems", e.problems)

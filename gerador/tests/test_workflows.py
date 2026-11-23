@@ -163,8 +163,15 @@ class GenerationWorkflowTest(unittest.TestCase):
     def test_scheduled_run_publishes_and_manual_only_if_asked(self):
         self.assertIn("PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish == true }}", self.generate)
         publish_step = step(self.generate, "Publicar")
-        self.assertIn("if: env.PUBLISH == 'true'\n", publish_step)
+        self.assertIn("if: env.PUBLISH == 'true' && steps.gerar.outputs.nada_novo != 'true'\n", publish_step)
         self.assertIn("python scripts/publish.py --release --commit --push", publish_step)
+
+    def test_publishing_is_skipped_when_the_build_is_already_published(self):
+        """O generate.py grava nada_novo=true em $GITHUB_OUTPUT quando o build já está publicado: o passo "Gerar" tem
+        de ter o id que o passo "Publicar" lê, ou o if olharia para um passo que não existe."""
+        generate_step = step(self.generate, "Gerar")
+        self.assertIn("id: gerar\n", generate_step)
+        self.assertIn("nada_novo", self.text)
 
     def test_robot_commits_with_the_anonymous_address(self):
         publish_step = step(self.generate, "Publicar")
