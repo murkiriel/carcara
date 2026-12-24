@@ -923,19 +923,7 @@
       ],
       "paint": {
         "fill-color": "#efefef",
-        "fill-opacity": [
-          "interpolate",
-          [
-            "linear"
-          ],
-          [
-            "zoom"
-          ],
-          14,
-          0.5,
-          15,
-          0
-        ]
+        "fill-opacity": 0.5
       },
       "maxzoom": 15
     },
@@ -2208,7 +2196,7 @@
       "type": "fill-extrusion",
       "source": "carcara",
       "source-layer": "buildings",
-      "minzoom": 14,
+      "minzoom": 15,
       "filter": [
         "in",
         [
@@ -2233,9 +2221,9 @@
           [
             "zoom"
           ],
-          14,
-          0,
           15,
+          0,
+          16,
           [
             "max",
             [
@@ -2264,9 +2252,9 @@
           [
             "zoom"
           ],
-          14,
-          0,
           15,
+          0,
+          16,
           [
             "coalesce",
             [
@@ -2276,7 +2264,7 @@
             0
           ]
         ],
-        "fill-extrusion-opacity": 0.9,
+        "fill-extrusion-opacity": 1,
         "fill-extrusion-vertical-gradient": true
       }
     },

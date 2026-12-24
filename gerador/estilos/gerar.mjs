@@ -42,15 +42,18 @@ const ATTRIBUTION =
 // Rótulos em português: o nome em `name:pt` e, na falta, o nome local.
 const NAME = ["coalesce", ["get", "name:pt"], ["get", "name"]];
 
-// Prédios em 3D: a partir do zoom 14, crescendo até a altura cheia no 15. Sem `height`, a altura padrão.
-const EXTRUSION_MINZOOM = 14;
+// Prédios em 3D: a partir do zoom 15, crescendo até a altura cheia no 16. Sem `height`, a altura padrão.
+// Opacos, e só do 15 para cima, de propósito: com qualquer transparência o MapLibre os desenha em duas passadas, e no
+// zoom 14 a tela tem quatro vezes a área do 15 (docs/ESTILOS.md, "Por que os prédios são opacos", com as medidas).
+const EXTRUSION_MINZOOM = 15;
+const EXTRUSION_OPACITY = 1;
 const DEFAULT_HEIGHT = 5;
-const EXTRUSION = {
-  light: { color: "#d6d2cb", opacity: 0.9 },
-  dark: { color: "#2b2b2e", opacity: 0.9 },
-  white: { color: "#e4e4e4", opacity: 0.9 },
-  grayscale: { color: "#d0d0d0", opacity: 0.9 },
-  black: { color: "#1c1c1c", opacity: 0.9 },
+const EXTRUSION_COLOR = {
+  light: "#d6d2cb",
+  dark: "#2b2b2e",
+  white: "#e4e4e4",
+  grayscale: "#d0d0d0",
+  black: "#1c1c1c",
 };
 
 // Ícones próprios: nome do ícone = `kind` do ponto de interesse. O SVG tem as cores da variação light; para a dark,
@@ -122,10 +125,10 @@ function buildings3d(flavor) {
     minzoom: EXTRUSION_MINZOOM,
     filter: ["in", ["get", "kind"], ["literal", ["building", "building_part"]]],
     paint: {
-      "fill-extrusion-color": EXTRUSION[flavor].color,
+      "fill-extrusion-color": EXTRUSION_COLOR[flavor],
       "fill-extrusion-height": grow(height),
       "fill-extrusion-base": grow(["coalesce", ["get", "min_height"], 0]),
-      "fill-extrusion-opacity": EXTRUSION[flavor].opacity,
+      "fill-extrusion-opacity": EXTRUSION_OPACITY,
       "fill-extrusion-vertical-gradient": true,
     },
   };
@@ -143,13 +146,8 @@ function style(flavor) {
     if (layout["text-field"] !== undefined) layout["text-field"] = replaceNames(layout["text-field"], upstreamNames);
     if (layer.id === "pois") adaptPois(layer);
     if (layer.id === "roads_shields") adaptShields(layer);
-    if (layer.id === "buildings") {
-      // A planta plana some enquanto os prédios em 3D crescem.
-      layer.maxzoom = EXTRUSION_MINZOOM + 1;
-      layer.paint["fill-opacity"] = [
-        "interpolate", ["linear"], ["zoom"], EXTRUSION_MINZOOM, layer.paint["fill-opacity"], EXTRUSION_MINZOOM + 1, 0,
-      ];
-    }
+    // A planta plana vai até onde o 3D começa: opaco, ele cobre os mesmos prédios já no chão.
+    if (layer.id === "buildings") layer.maxzoom = EXTRUSION_MINZOOM;
   }
   const text = JSON.stringify(all);
   for (const leftover of ['"name:en"', '"pgf:', "Devanagari"]) {

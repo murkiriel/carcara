@@ -92,7 +92,7 @@ Mais de um estado ao mesmo tempo (um servidor local é o caminho recomendado), z
 | `carcara-base.pmtiles` | O Brasil inteiro em zoom baixo, para onde não há estado instalado | 0 a 9 |
 | `carcara-<UF>.pmtiles` | Um por estado e o DF: todos os tiles que tocam o polígono da UF no IBGE, com ~5 km de margem; funciona sozinho | 0 a 15 |
 | `carcara-<UF>-leve.pmtiles` | O mesmo estado sem os zooms 14 e 15 (cerca de 27% do tamanho do completo) | 0 a 13 |
-| `carcara-recursos.tar.gz` | Ícones (`sprites/v4/`) e fontes (`fonts/`) da mesma versão do esquema, no formato que o MapLibre procura | — |
+| `carcara-recursos.tar.gz` | Ícones (`sprites/v4/`) e fontes (`fonts/`) da mesma versão do esquema, no formato que o MapLibre procura; estilos prontos (`styles/`) e as folhas de ícones deles, com os de posto de combustível e de prefeitura (`sprites/carcara-v4/`) | — |
 
 Os tiles são MVT compactados com gzip, no esquema do basemap da Protomaps, versão 4 (nove camadas: `earth`,
 `landcover`, `landuse`, `water`, `buildings`, `boundaries`, `roads`, `places` e `pois`). Servem os estilos prontos
@@ -118,7 +118,8 @@ primeiro: não passe o `bbox` direto para uma biblioteca de GeoJSON. A ordem fic
   (pavimentada ou não), e a documentação cita camadas (`transit`, `physical_point`) que não aparecem nos tiles desta
   versão.
 - **Recursos incompletos na origem:** só as fontes Noto Sans Regular, Medium e Italic (um estilo que peça outra fica
-  sem rótulos) e não há ícone de posto de combustível nem de prefeitura (`townhall`).
+  sem rótulos), e as folhas de ícones da origem (`sprites/v4/`) não têm posto de combustível nem prefeitura
+  (`townhall`). Esses dois, desenhados pelo projeto, estão nas folhas de `sprites/carcara-v4/`.
 - **Os dados são os do OpenStreetMap do dia do build**, com as lacunas e os erros dele.
 - **Um pacote por estado, não por cidade**: o menor completo (AP) tem 24 MB; o maior (MG), 595 MB.
 

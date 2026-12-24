@@ -5,8 +5,8 @@ Carcará: claro, escuro e mais três variações, com rótulos em português e p
 dizer onde estão os recursos e os tiles. Este documento diz o que vem, como usar, como trocar os endereços, como
 combinar pacotes e de onde vem o desenho. O uso geral dos pacotes está em [`CONSUMO.md`](CONSUMO.md).
 
-Os estilos entram no pacote de recursos a partir da primeira geração feita com este código; o pacote das gerações
-anteriores não os tem.
+Os estilos entraram no pacote de recursos na geração `2026-11-15-77a87421`; o pacote das gerações anteriores não os
+tem.
 
 ## O que vem
 
@@ -26,11 +26,12 @@ O que os estilos fazem:
 
 - **Rótulos em português:** todo nome é `name:pt` e, na falta, `name` (o nome local). As siglas dos estados no
   zoom baixo continuam vindo de `ref`.
-- **Prédios em 3D:** a camada `buildings_3d` (`fill-extrusion`) aparece no zoom 14 e cresce até a altura cheia no
-  zoom 15, enquanto a planta plana (`buildings`) some. A altura é `height` do tile; sem ela, **5 m**, um andar
-  com folga (no Plano Piloto e arredores, 99% dos prédios têm `height`, e a mediana é 4 m). A base é
+- **Prédios em 3D:** a planta plana (`buildings`) vai até o zoom 15; ali começa a camada `buildings_3d`
+  (`fill-extrusion`), opaca, que cresce do chão até a altura cheia no zoom 16. A altura é `height` do tile; sem ela,
+  **5 m**, um andar com folga (no Plano Piloto e arredores, 99% dos prédios têm `height`, e a mediana é 4 m). A base é
   `min_height`, ou o chão. A camada fica acima de vias e limites e abaixo de todos os rótulos, então funciona com
   a câmera inclinada (`pitch`). Para desligar, esconder a camada `buildings_3d` e tirar o `maxzoom` da `buildings`.
+  O motivo do zoom e da opacidade está em [Por que os prédios são opacos](#por-que-os-prédios-são-opacos).
 - **Ícones próprios:** posto de combustível (`fuel`) e prefeitura (`townhall`), nas variações claro e escuro. O
   posto entrou na lista de pontos de interesse do estilo, com a cor dos transportes; a prefeitura já estava na
   lista do estilo de referência, mas a folha de ícones de origem não tinha o desenho.
@@ -39,6 +40,35 @@ O que os estilos fazem:
 
 As variações branco, cinza e preto não desenham pontos de interesse, como no estilo de referência, e usam as
 folhas de `sprites/v4/` direto.
+
+### Por que os prédios são opacos
+
+Um prédio translúcido custa caro: com opacidade menor que 1, o MapLibre desenha a camada `fill-extrusion` em duas
+passadas, a profundidade e depois a cor, tanto no GL JS (`src/webgl/draw/draw_fill_extrusion.ts`, 6.23.1) quanto no
+Native, o do Android e do iOS (`render_fill_extrusion_layer.cpp`). E no zoom 14 a tela mostra quatro vezes a área do 15,
+com os prédios de toda ela. Na geração `2026-12-20-50db748c` e nas anteriores a opacidade era 0,9 e o 3D começava no 14,
+com este efeito:
+
+- num emulador Android (2026-11-15, São Paulo, desenho por software), um quadro no zoom 15,5 com a câmera inclinada
+  levava 570 ms, contra 355 ms com os prédios opacos e só do 15 para cima; de cima, no zoom 16, de 650 a 950 ms, contra
+  24 ms de um estilo sem o 3D;
+- no Chrome sem tela (2026-12-24, desenho por software, 720 × 560, a mediana de três rodadas alternadas):
+
+| Cena | Antes | Agora |
+|---|---:|---:|
+| Rio de Janeiro (Copacabana), zoom 14,5, inclinada | 79 ms | 32 ms |
+| Rio de Janeiro (Copacabana), zoom 15,4, inclinada | 56 ms | 24 ms |
+| Rio de Janeiro (Copacabana), zoom 16,3, inclinada | 19 ms | 15 ms |
+| Brasília (Plano Piloto), zoom 14,5, inclinada | 85 ms | 42 ms |
+| Brasília (Plano Piloto), zoom 15,4, inclinada | 29 ms | 23 ms |
+| Brasília (Plano Piloto), zoom 16,3, inclinada | 16 ms | 16 ms |
+| De cima, zoom 16: Rio; Brasília | 12; 13 ms | 11; 15 ms |
+
+São medidas relativas, do desenho por software: num aparelho com placa de vídeo os tempos são outros. O ganho some onde
+há poucos prédios na tela. Opaco, o prédio também deixa de mostrar as ruas por dentro das paredes.
+
+A planta plana termina no 15, em vez de sumir aos poucos por baixo do 3D, porque o prédio opaco já a cobre desde o chão:
+desenhar as duas mudava só o contorno, um pixel, e custava 41 ms em vez de 24 ms na cena do Rio no zoom 15,4.
 
 ## Como usar
 
@@ -222,7 +252,7 @@ O que o `gerar.mjs` muda no que o pacote gera, além de dizer `{recursos}` e `{t
   nome), em vez de montados do dado (`["get", "kind"]`, `concat` com o tamanho do texto): o resultado no mapa é o
   mesmo, e a trava de validação consegue conferir cada nome contra a folha de ícones;
 - `fuel` entra na lista de pontos de interesse;
-- a camada `buildings_3d` e a transição da planta plana.
+- a camada `buildings_3d`, e a planta plana só até o zoom em que ela começa.
 
 Os ícones são SVGs próprios, desenhados do zero no mesmo formato dos de origem (quadrado arredondado de 19 px,
 fundo claro e traço da cor do grupo), e passados a PNG pelo `@resvg/resvg-js` em 19 e 38 px.
@@ -266,8 +296,12 @@ unitários (`tests/test_styles.py`) fazem a mesma conferência sobre `gerado/` e
   juntos pelo protocolo próprio (zoom 8); o pacote do DF sozinho pelo `pmtiles://` (zoom 14,5); e as variações
   branco, cinza e preto inclinadas no zoom 15,5. Nenhum erro, nenhum ícone faltando. Os cinco estilos também
   passam no validador do `@maplibre/maplibre-gl-style-spec` 23.3.0 sem nenhum aviso.
+- Conferido em 2026-12-24, com os prédios opacos e só do zoom 15 para cima, os pacotes do DF, do RJ e da base da geração
+  `2026-12-20-50db748c`, o MapLibre GL JS 6.23.1 e o pmtiles.js 4.5.0, num Chrome sem tela: claro e escuro nos zooms
+  14,5, 15,4 e 16,3 inclinados, antes e depois da mudança; a passagem do 14,95 ao 15,05; o 3D desligado como está
+  escrito acima; e branco, cinza e preto no 16,3. Nenhum erro, nenhum ícone faltando.
 - Não conferido: os estilos no MapLibre para Android e iOS, e a leitura de fontes e ícones por `file://` e
   `asset://`.
 - Prédio com partes (`building` e `building_part` no mesmo lugar) é extrudado duas vezes, como no estilo de
-  referência; onde as alturas coincidem, o teto pode piscar.
+  referência. Onde as alturas coincidem, os dois tetos têm a mesma cor.
 - Os tiles não têm superfície de via (pavimentada ou não); os estilos não distinguem.

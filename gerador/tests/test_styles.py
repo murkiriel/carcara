@@ -104,7 +104,7 @@ class CommittedStylesTest(unittest.TestCase):
             text = json.dumps({key: value for key, value in style.items() if key != "sources"})
             self.assertNotRegex(text, r"https?://", flavor)  # nenhum endereço fixo fora do crédito
 
-    def test_buildings_in_3d_from_zoom_14_with_a_default_height(self):
+    def test_buildings_in_3d_from_zoom_15_with_a_default_height(self):
         for flavor in styles.FLAVORS:
             style = load(flavor)
             layers = style["layers"]
@@ -112,15 +112,30 @@ class CommittedStylesTest(unittest.TestCase):
             extrusion = layers[ids.index("buildings_3d")]
             self.assertEqual("fill-extrusion", extrusion["type"])
             self.assertEqual("buildings", extrusion["source-layer"])
-            self.assertEqual(14, extrusion["minzoom"])
+            self.assertEqual(15, extrusion["minzoom"])
             paint = json.dumps(extrusion["paint"])
             self.assertIn('["coalesce", ["get", "height"], 5]', paint)
             self.assertIn('["coalesce", ["get", "min_height"], 0]', paint)
             self.assertEqual(5, style["metadata"]["carcara:altura_padrao_predios"])
-            # Acima de vias e limites, abaixo de todo rótulo; a planta plana some no zoom em que o 3D aparece.
+            # Do chão, no zoom 15, até a altura cheia, no 16.
+            for key in ("fill-extrusion-height", "fill-extrusion-base"):
+                self.assertEqual(["interpolate", ["linear"], ["zoom"], 15, 0, 16], extrusion["paint"][key][:6], key)
+            # A planta plana termina onde o 3D começa, sem sumir aos poucos: sem o 3D, basta tirar o maxzoom dela.
+            flat = layers[ids.index("buildings")]
+            self.assertEqual(15, flat["maxzoom"])
+            self.assertIsInstance(flat["paint"]["fill-opacity"], (int, float))
+            # Acima de vias e limites, abaixo de todo rótulo.
             first_symbol = next(i for i, layer in enumerate(layers) if layer["type"] == "symbol")
             self.assertEqual(first_symbol - 1, ids.index("buildings_3d"))
-            self.assertEqual(15, layers[ids.index("buildings")]["maxzoom"])
+
+    def test_buildings_in_3d_are_opaque(self):
+        """Com qualquer transparência, ou com um padrão no lugar da cor, o MapLibre desenha os prédios em duas passadas
+        (docs/ESTILOS.md, "Por que os prédios são opacos")."""
+        for flavor in styles.FLAVORS:
+            for layer in load(flavor)["layers"]:
+                if layer["type"] == "fill-extrusion":
+                    self.assertEqual(1, layer["paint"]["fill-extrusion-opacity"], f"{flavor}: {layer['id']}")
+                    self.assertNotIn("fill-extrusion-pattern", layer["paint"])
 
     def test_poi_icons_are_spelled_out_and_include_the_own_ones(self):
         for flavor in styles.OWN_SPRITE_FLAVORS:
