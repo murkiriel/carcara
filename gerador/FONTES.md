@@ -306,6 +306,16 @@ Lido com `gh run list` e `gh run view` no workflow `gerar` e com `gh release lis
 | Parada no meio da semana | Os quatro disparos agendados seguintes (2026-11-09 22:22, 2026-11-10 14:52 e 19:44, 2026-11-11 14:22 UTC) terminaram com o `interval` em sucesso e o `generate` pulado |
 | Releases no ar | Três: `2026-10-05-5b5261c4`, `2026-10-06-681837e0` e `2026-11-09-486b0133`, a última marcada como mais recente |
 
+## Agendamento do GitHub (conferido em 2026-12-24)
+
+| Item | Valor | De onde |
+|---|---|---|
+| Desligamento automático | "In a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60 days." | `https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows` |
+| Religar | Actions, o workflow na lista, "Enable workflow"; ou `gh workflow enable WORKFLOW` | `https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-enable-workflows` |
+| Disparo perdido | "If the load is sufficiently high enough, some queued jobs may be dropped"; o começo de cada hora é o pior horário | a primeira página |
+| O commit de um robô conta como atividade | Visto em dois repositórios públicos que só recebem commits de workflow. Num, o último commit de gente é de 2022-08-16 e o último do robô, de 2024-09-10 19:44 UTC; o agendamento foi desligado (`disabled_inactivity`) em 2024-11-09 20:06 UTC, 60 dias depois do robô. O outro segue ativo, só com commits de robô desde 2026-02-01 | API do GitHub: `simonw/scrape-san-mateo-fire-dispatch` e `simonw/scrape-hacker-news-by-domain` |
+| Actions que fabricam atividade | Uma das mais usadas está bloqueada pelo GitHub por violar os termos de uso (2025-04-21) | API do GitHub: `gautamkrishnar/keepalive-workflow` |
+
 ## Dependências e actions travadas (conferido em 2026-11-11)
 
 As actions foram resolvidas pela etiqueta exata que a `@v7` usada até então apontava, com

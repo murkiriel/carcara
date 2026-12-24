@@ -1,0 +1,38 @@
+# Confere todo dia a idade da geração publicada (built_at do catalogo.json) e abre a issue "Publicação parada" quando
+# ela passa de 9 dias. A geração é semanal: o silêncio aparece entre o 9º e o 10º dia. A issue ganha um comentário por
+# semana enquanto a publicação seguir parada, e fecha sozinha quando sai uma geração nova (scripts/watch.py).
+#
+# Fica fora do gerar de propósito: um aviso dentro dele cala junto quando o gerar está desligado, com erro no arquivo
+# ou sem disparar. Falha de uma geração que rodou é assunto do job alert do gerar (issue "Geração falhando").
+#
+# Num repositório público sem atividade por 60 dias, o GitHub desliga todos os agendamentos, este também. Não precisa
+# de truque para impedir: cada geração publicada é um commit, então chegar lá são 60 dias de publicação parada, com a
+# issue aberta desde o 10º, dizendo a data do desligamento e como religar (docs/GERACAO.md, "Vigia").
+name: vigia
+
+on:
+  schedule:
+    - cron: "43 20 * * *"   # todo dia, 17:43 em Brasília, depois dos dois disparos do gerar e fora do minuto zero
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  age:
+    # Só no repositório do projeto: um fork não gera sozinho, e o catálogo dele envelhece sem ser defeito.
+    if: github.repository == 'Murkiriel/carcara'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # A ponta do main, e não o commit do disparo: um disparo atrasado tem de ver a geração que acabou de sair.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+
+      - name: Issue "Publicação parada"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 gerador/scripts/watch.py --run-url "$RUN_URL"

@@ -179,6 +179,29 @@ workflow a consulta por `scripts/due.py`.
   que dá certo a fecha (`scripts/alert.py`, lógica em `carcara/alert.py`). Só tem permissão de ler o repositório e
   mexer em issues. Disparo à mão não avisa: quem disparou já está olhando.
 
+### Vigia: a publicação que para em silêncio
+
+O job `alert` só fala quando o `gerar` roda. Se o workflow for desligado, se o arquivo dele tiver um erro, se o
+agendamento não disparar ou se a regra da data errar, nada falha e a geração publicada só envelhece. Para isso existe o
+workflow `vigia.yml`, separado, todo dia às 20:43 UTC (17:43 em Brasília):
+
+- lê o `built_at` do `catalogo.json` da ponta do `main`. Com mais de **9 dias** (7 do ciclo e 2 de folga para um
+  agendamento atrasado ou uma nova tentativa), abre a issue "Publicação parada", com o que conferir. O silêncio aparece
+  entre o 9º e o 10º dia depois da última geração, dois dias depois do domingo que faltou;
+- enquanto seguir parada, comenta na issue uma vez por semana; quando sai uma geração nova, comenta e fecha;
+- sem `catalogo.json`, ou com um que não dá para ler, também abre: nesses casos o agendamento não gera, e no primeiro ele
+  nem fica vermelho;
+- a linha de comando é `scripts/watch.py`, com a lógica em `carcara/alert.py`, a mesma da outra issue. Só tem permissão
+  de ler o repositório e mexer em issues, com o token que o próprio Actions dá.
+
+**O desligamento dos 60 dias.** Num repositório público sem atividade por 60 dias, o GitHub desliga todos os
+agendamentos, inclusive o do vigia. Cada geração publicada é um commit do robô, e commit conta como atividade
+([`FONTES.md`](../gerador/FONTES.md), "Agendamento do GitHub"): com a geração em dia, isso nunca acontece. Para chegar lá,
+a publicação teria de ficar 60 dias parada, com a issue aberta desde o 10º dizendo a data do desligamento e como religar
+(o botão "Enable workflow", ou `gh workflow enable gerar.yml` e `gh workflow enable vigia.yml`). O projeto não usa as
+actions que fabricam atividade para o agendamento não ser desligado: o GitHub bloqueou uma das mais usadas por violar os
+termos de uso.
+
 ## Publicação
 
 `python scripts/publish.py --release --commit --push`, com a lógica em `carcara/publishing.py`. Antes de
@@ -240,6 +263,7 @@ Coisas que já deram problema e que o gerador deve nascer sabendo:
 | A API de malhas do IBGE deixou de responder aos executores do GitHub (desde 2026-11-04; de um endereço no Brasil, responde) | A malha vai versionada no repositório, com o sha256 no config, como no Andorinha; a geração não acessa o IBGE |
 | O `ubuntu-latest` muda de versão com o tempo | Fixar a imagem (`ubuntu-24.04`) e as actions, pelo SHA do commit (seção "Reprodutibilidade") |
 | O agendamento do GitHub atrasa horas e pode pular disparos, sobretudo em repositório novo e no minuto zero | Dois disparos por dia, e a regra "publicada de antes do último domingo" tenta de novo nos dias seguintes; o cron fica no minuto 17 |
+| Um aviso que roda dentro do workflow da geração cala junto com ele | O vigia da idade do catálogo é um workflow separado (seção "Vigia") |
 | Um run agendado que espera na fila lê o catálogo de antes da publicação e tenta gerar de novo | O job `interval` lê o catálogo do `main` atual, não o do commit que disparou |
 | `raw.githubusercontent.com` responde 404 em repositório privado | A data vem do arquivo no checkout; ficou assim depois que o repositório ficou público, porque o checkout da ponta do `main` também resolve a fila (linha acima) |
 | O extrato do Brasil troca uma vez por dia, por volta de 01:00 UTC; um download nessa hora pode pegar meio arquivo | Conferir o md5 publicado ao lado, antes e depois do download |

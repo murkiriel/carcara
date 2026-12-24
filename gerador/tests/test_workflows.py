@@ -21,7 +21,7 @@ def code_lines(text: str):
 
 class RunnerTest(unittest.TestCase):
     def test_there_are_workflows(self):
-        self.assertEqual(["gerar.yml", "testes.yml"], list(workflows()))
+        self.assertEqual(["gerar.yml", "testes.yml", "vigia.yml"], list(workflows()))
 
     def test_runner_image_is_pinned(self):
         """Imagem com versão, nunca `-latest`: quando o GitHub troca a imagem por trás do `ubuntu-latest`, o que foi
@@ -260,6 +260,43 @@ class FailureAlertTest(unittest.TestCase):
         self.assertIn("      issues: write\n", self.alert)
         self.assertIn("      contents: read\n", self.alert)
         self.assertNotIn("issues:", job(self.code, "generate"))
+
+
+class WatchWorkflowTest(unittest.TestCase):
+    """O vigia da idade da geração publicada: a issue "Publicação parada". A lógica fica em scripts/watch.py (testada,
+    com datas falsas, em test_alert.py); aqui, só a ligação."""
+
+    def setUp(self):
+        self.text = workflows()["vigia.yml"]
+        self.code = "\n".join(code_lines(self.text))
+
+    def crons(self, name):
+        return re.findall(r'(?m)^\s+- cron: "(\d+) (\d+) \* \* \*"', "\n".join(code_lines(workflows()[name])))
+
+    def test_is_not_part_of_the_generation_workflow(self):
+        """Dentro do gerar, o aviso calaria junto com ele: desligado, com erro no arquivo ou sem disparar."""
+        self.assertNotIn("watch.py", workflows()["gerar.yml"])
+        self.assertNotIn("workflow_run", self.code)
+
+    def test_runs_every_day_after_the_generation_ones_and_away_from_minute_zero(self):
+        [(minute, hour)] = self.crons("vigia.yml")
+        self.assertNotEqual("0", minute)
+        self.assertGreater(int(hour), max(int(h) for _m, h in self.crons("gerar.yml")))
+        self.assertIn("  workflow_dispatch:\n", self.code)
+
+    def test_only_in_the_official_repository(self):
+        self.assertIn(f"if: github.repository == '{config.GITHUB_REPO}'".lower(), self.code.lower())
+
+    def test_reads_the_catalog_of_the_branch_tip(self):
+        self.assertRegex(self.code, r"uses: actions/checkout@\S+ # \S+\n\s+with:\n\s+ref: main\n")
+
+    def test_hands_the_run_to_the_tested_script(self):
+        self.assertIn("scripts/watch.py --run-url", self.code)
+        self.assertIn("${{ github.run_id }}", self.code)
+
+    def test_can_only_read_the_repository_and_write_issues(self):
+        self.assertRegex(self.code, r"(?m)^permissions:\n  contents: read\n  issues: write\n\n")
+        self.assertEqual(1, self.code.count("permissions:"))
 
 
 if __name__ == "__main__":

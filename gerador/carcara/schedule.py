@@ -46,15 +46,16 @@ def next_sunday(built_at: str) -> date:
     """O domingo (de Brasília) em que a geração seguinte à publicada em `built_at` acontece: o da semana depois da
     publicação, nunca um já passado. É a mesma regra de `generation_due` (gera se a publicada é de antes do último
     domingo)."""
-    return (week_start(_parse(built_at)) + timedelta(days=7)).astimezone(BRASILIA).date()
+    return (week_start(parse_utc(built_at)) + timedelta(days=7)).astimezone(BRASILIA).date()
 
 
 def _day(moment: datetime) -> str:
     return moment.astimezone(BRASILIA).strftime("%d/%m")
 
 
-def _parse(built_at: Optional[str]) -> datetime:
-    return datetime.strptime(built_at or "", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+def parse_utc(text: Optional[str]) -> datetime:
+    """A data de um texto como 2026-12-20T12:24:32Z (o `built_at` do catálogo, as datas do gh), ou ValueError."""
+    return datetime.strptime(text or "", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
 
 
 def generation_due(status: str, built_at: Optional[str], now: datetime, manual: bool = False) -> Tuple[bool, str]:
@@ -67,7 +68,7 @@ def generation_due(status: str, built_at: Optional[str], now: datetime, manual: 
     try:
         if status != OK:
             raise ValueError(status)
-        built = _parse(built_at)
+        built = parse_utc(built_at)
     except ValueError:
         return False, ("o catálogo publicado não tem uma data legível: o agendamento não gera; conserte o catálogo "
                        "ou dispare à mão")
@@ -83,7 +84,7 @@ def is_readable(status: str, built_at: Optional[str]) -> bool:
     if status == MISSING:
         return True
     try:
-        _parse(built_at)
+        parse_utc(built_at)
     except ValueError:
         return False
     return status == OK

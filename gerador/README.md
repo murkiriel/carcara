@@ -146,6 +146,9 @@ python scripts/due.py --manual   # disparo à mão: sempre gera
 - Com um catálogo que não dá para ler, não gera e o job fica vermelho.
 - No agendamento, a geração que passa pelas travas é publicada. À mão, sem `publish`, só gera e valida; o
   relatório (`geracao.json`, `catalogo.json`, `pacotes.json` e o uso de memória e disco) fica nos artefatos do run.
+- Uma geração agendada que falha abre a issue "Geração falhando". Se a geração publicada passar de 9 dias, por qualquer
+  motivo, o workflow [`vigia.yml`](../.github/workflows/vigia.yml), separado, abre a "Publicação parada"
+  ([`GERACAO.md`](../docs/GERACAO.md), "Vigia").
 
 ## Medir o tamanho dos pacotes
 
@@ -177,8 +180,9 @@ quantos bytes cada recorte teria. O resultado vai para `data/medicoes/tamanhos_<
 | `scripts/publish.py` | Linha de comando da publicação |
 | `carcara/schedule.py` | A regra do domingo: quando o agendamento gera, e quando não |
 | `scripts/due.py` | Linha de comando da regra, chamada pelo workflow `gerar` |
-| `carcara/alert.py` | A issue "Geração falhando": abre, comenta ou fecha conforme o resultado da execução agendada |
-| `scripts/alert.py` | Linha de comando do aviso, chamada pelo job `alert` do workflow `gerar` |
+| `carcara/alert.py` | As issues "Geração falhando" e "Publicação parada": abre, comenta ou fecha conforme o resultado da execução agendada e a idade da geração publicada |
+| `scripts/alert.py` | Linha de comando do aviso de falha, chamada pelo job `alert` do workflow `gerar` |
+| `scripts/watch.py` | Linha de comando do vigia da idade, chamada todo dia pelo workflow `vigia` |
 | `carcara/mvt.py` | O mínimo de leitura de um tile vetorial: camadas e número de feições |
 | `carcara/pmtiles_tool.py` | Instala o `pmtiles` fixado e recusa outra versão |
 | `carcara/resources.py` | Monta o pacote de ícones e fontes, de uma revisão fixa, com o conteúdo conferido |

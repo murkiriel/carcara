@@ -130,7 +130,7 @@ primeiro: não passe o `bbox` direto para uma biblioteca de GeoJSON. A ordem fic
 | Gerador | Python, em [`gerador/`](gerador/README.md): recorta o build da Protomaps por estado, passa a geração pelas nove travas de validação, monta o catálogo e publica ([`docs/GERACAO.md`](docs/GERACAO.md)) |
 | Origem dos tiles | Só o recorte do build da Protomaps (etapa A; a geração própria, etapa B, não está planejada: [`docs/DECISOES.md`](docs/DECISOES.md), D6) |
 | Cadência | Uma geração nova toda semana, no domingo, pelo GitHub Actions (disparos às 03:17 e 09:17 de Brasília); se o domingo falhar, os dias seguintes tentam de novo |
-| Se a geração falhar | A geração publicada continua no ar e fica aberta uma [issue](https://github.com/Murkiriel/carcara/issues) "Geração falhando" até a próxima dar certo |
+| Se a geração falhar | A geração publicada continua no ar e fica aberta uma [issue](https://github.com/Murkiriel/carcara/issues) "Geração falhando" até a próxima dar certo; se a publicada passar de 9 dias por qualquer motivo, abre também a "Publicação parada" |
 | Gerações guardadas | As 12 mais recentes, como releases; as anteriores são apagadas, e os links delas deixam de funcionar |
 
 **Só a geração corrente é reproduzível.** Refazer uma geração exige o mesmo build da Protomaps, que guarda os builds

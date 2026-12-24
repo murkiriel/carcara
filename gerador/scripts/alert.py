@@ -30,8 +30,7 @@ def main(argv: Optional[Sequence[str]] = None, gh: alert.Gh = alert.gh_real) -> 
     args = parser.parse_args(argv)
 
     result = alert.outcome(args.interval, args.generate)
-    when = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    done = alert.sync(gh, result, args.run_url, when)
+    done = alert.sync(gh, result, args.run_url, datetime.now(timezone.utc))
     print(f"interval {args.interval}, generate {args.generate} -> {result}; issue \"{alert.TITLE}\": {done}")
 
 
