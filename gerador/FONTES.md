@@ -335,6 +335,15 @@ commit foi conferido com `gh api repos/actions/<action>/commits/<sha>`. Nenhuma 
 | Hash errado | O mesmo comando, com os hashes do shapely trocados por zeros, para com erro de hash e não instala |
 | Versão do Python | O numpy 2.5.4 pede Python 3.12 ou mais novo (`Requires-Python`) |
 
+Troca de 2026-12-24, de `numpy` 2.5.4 para 2.5.5 e de `shapely` 2.1.2 (GEOS 3.13.1) para 2.2.0 (GEOS 3.14.1), conferida
+antes de subir, porque é o shapely que calcula o polígono de cada recorte:
+
+| Fato | Valor |
+|---|---|
+| Polígonos | Os 28 GeoJSON (as 27 UFs com a margem e o país) saem idênticos, byte a byte, nas duas versões |
+| Tiles por UF | `pmtiles extract --dry-run --region` sobre um pacote local de zoom 0 a 15, sem nenhum pedido à Protomaps: as 27 UFs nos zooms 15 e 13 e a base no 9 dão a mesma contagem nas duas versões, igual à do catálogo da geração `2026-12-20-50db748c`. A contagem depende só do polígono e do zoom |
+| Dali em diante | `tests/test_extraction_real.py` refaz a conta das 27 UFs em todo push. Um aumento de 0,0002° na margem (uns 20 m) já muda as 27, então o teste vê diferença quando há |
+
 ## Crédito pedido pelas fontes (conferido em 2026-10-02)
 
 Lido no `README.md` e no `LICENSE_DATA.md` do repositório `protomaps/basemaps`, na página de downloads da

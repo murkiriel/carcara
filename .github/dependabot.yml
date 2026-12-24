@@ -1,0 +1,35 @@
+# Avisa das versões novas por pull request: uma vez por mês e tudo junto por tipo. O projeto anda sozinho, e um pull
+# request por pacote e por semana só faria barulho. Nada entra sem os testes passarem e sem alguém aceitar.
+#
+# O que olhar em cada um:
+# - Python: o requirements.txt e o requirements-dev.txt saem refeitos pelo uv, com os hashes. Uma versão nova do
+#   shapely pode mudar os tiles que entram em cada pacote: o teste das contagens por UF (tests/test_extraction_real.py)
+#   barra se algum estado mudou.
+# - Estilos (npm): gerador/estilos/gerado/ não é refeito aqui. Se a versão nova mudar os estilos, o --conferir do
+#   workflow testes fica vermelho até alguém rodar o gerar.mjs e ver o resultado desenhado.
+# - Actions: o SHA e a etiqueta em comentário mudam juntos em todos os workflows.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv   # é o uv que gera os requirements travados (o comando está no topo de cada um)
+    directory: /gerador
+    schedule:
+      interval: monthly
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /gerador/estilos
+    schedule:
+      interval: monthly
+    groups:
+      estilos:
+        patterns: ["*"]

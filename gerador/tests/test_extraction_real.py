@@ -10,9 +10,18 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import config, extraction, pmtiles_tool  # noqa: E402
+from carcara import config, extraction, pmtiles_tool, regions  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "bairro.pmtiles"
+
+# Quantos tiles dos zooms 14 e 15 (os do arquivo de teste) tocam cada UF, com a malha e a margem de hoje. É o `tiles` do
+# pacote completo menos o do leve no catálogo da geração 2026-12-20-50db748c.
+STATE_TILES = {
+    "AC": 155139, "AL": 29578, "AM": 1363339, "AP": 132355, "BA": 526823, "CE": 136899, "DF": 7292, "ES": 51127,
+    "GO": 332210, "MA": 303292, "MG": 577222, "MS": 360492, "MT": 830484, "PA": 1091747, "PB": 58290, "PE": 98266,
+    "PI": 232763, "PR": 216953, "RJ": 53657, "RN": 52616, "RO": 224139, "RR": 205943, "RS": 325215, "SC": 115634,
+    "SE": 23617, "SP": 264725, "TO": 260951,
+}
 
 
 def tool_problem():
@@ -113,6 +122,21 @@ class RealToolTest(unittest.TestCase):
         extraction.extract(str(FIXTURE), second, maxzoom=15)
         self.assertEqual(first.read_bytes(), second.read_bytes())
         shutil.copy(first, self.folder / "c.pmtiles")
+
+
+@unittest.skipIf(tool_problem(), f"sem o pmtiles fixado: {tool_problem()}")
+class StateTilesTest(unittest.TestCase):
+    """O polígono da UF com a margem decide que tiles entram no pacote dela, e quem o calcula é o shapely, com o GEOS
+    que vem dentro dele: uma versão nova que mude a conta muda os pacotes de composição, em silêncio."""
+
+    def test_every_state_covers_the_same_tiles_as_the_published_ones(self):
+        """Se falhar numa troca de versão do shapely, não troque. Se a malha ou a margem mudou de propósito, a tabela
+        muda junto. A simulação só conta: não lê tile nenhum, e a origem pode ser qualquer arquivo com o zoom 15."""
+        with tempfile.TemporaryDirectory() as folder:
+            paths = regions.write_regions(config.IBGE_MESH_COPY, Path(folder))
+            found = {state: extraction.dry_run(str(FIXTURE), paths[state], config.MAX_ZOOM).region_tiles
+                     for state in config.STATES}
+        self.assertEqual(STATE_TILES, found)
 
 
 if __name__ == "__main__":

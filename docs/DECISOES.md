@@ -191,6 +191,9 @@ fica para o dia em que for preciso conferir uma geração antiga.
   fixa todas, transitivas incluídas, com hash, e os workflows instalam com `pip install --require-hashes`.
 - **Actions fixadas por SHA:** toda `uses:` aponta para o commit, com a tag em comentário. Uma etiqueta como `@v7`
   pode ser movida pelo dono da action.
+- **Versão nova chega por pull request** do Dependabot (`.github/dependabot.yml`, desde 2026-12-24), uma vez por mês e
+  tudo junto por tipo, e só entra se alguém aceitar. A do `shapely`, que calcula o polígono dos recortes, tem de
+  passar no teste que conta os tiles das 27 UFs.
 
 Os testes dos workflows e do repositório barram quem fugir das duas regras.
 

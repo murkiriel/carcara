@@ -45,7 +45,8 @@ python -m unittest discover -s tests -t .
 Nenhum teste usa a internet nem o build da Protomaps: os downloads são exercitados contra um servidor local que
 os próprios testes sobem. A ferramenta `pmtiles` é simulada na maior parte dos testes; os de
 `tests/test_extraction_real.py` usam o binário de verdade sobre um arquivo pequeno do repositório
-(`tests/fixtures/bairro.pmtiles`) e são pulados, com o motivo, se o binário da versão fixada não for encontrado.
+(`tests/fixtures/bairro.pmtiles`) e são pulados, com o motivo, se o binário da versão fixada não for encontrado. Um deles
+conta os tiles de cada uma das 27 UFs: é o que barra uma versão do `shapely` que mude a composição dos pacotes.
 
 O CI (`testes.yml`) também roda o estilo e os tipos, com as ferramentas de `requirements-dev.txt` (o `ruff` e o `mypy`,
 fixados com hash, mais as dependências da geração nas mesmas versões; ele é gerado do `requirements-dev.in`, e o

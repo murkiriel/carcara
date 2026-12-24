@@ -214,10 +214,12 @@ carcara/
 │   ├── licencas/             textos de licença que vão dentro do pacote de recursos
 │   ├── tests/
 │   └── data/                 fora do git: downloads, pacotes, medições, a ferramenta
-└── .github/workflows/
-    ├── gerar.yml             geração agendada e à mão
-    ├── testes.yml            testes do gerador e conferência dos estilos gerados
-    └── vigia.yml             confere todo dia a idade da geração publicada
+└── .github/
+    ├── dependabot.yml        versões novas das dependências, por pull request, uma vez por mês
+    └── workflows/
+        ├── gerar.yml         geração agendada e à mão
+        ├── testes.yml        testes do gerador e conferência dos estilos gerados
+        └── vigia.yml         confere todo dia a idade da geração publicada
 ```
 
 Tudo o que está acima existe no repositório, menos `gerador/data/`, que fica fora do git. Desde 2026-10-05

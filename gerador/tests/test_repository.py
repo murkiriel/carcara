@@ -136,6 +136,19 @@ class DevRequirementsTest(unittest.TestCase):
         self.assertIn("pip compile requirements-dev.in --generate-hashes --python-version 3.12", head)
 
 
+class DependabotTest(unittest.TestCase):
+    """O .github/dependabot.yml olha as pastas onde as dependências estão de verdade."""
+
+    MANIFESTS = {"github-actions": ".github/workflows", "uv": "requirements.in", "npm": "package-lock.json"}
+
+    def test_every_kind_of_dependency_is_watched_where_it_lives(self):
+        text = (REPO / ".github" / "dependabot.yml").read_text(encoding="utf-8")
+        watched = dict(re.findall(r"package-ecosystem: (\S+).*\n\s+directory: (\S+)\n", text))
+        self.assertEqual(set(self.MANIFESTS), set(watched))
+        for kind, folder in watched.items():
+            self.assertTrue((REPO / folder.strip("/") / self.MANIFESTS[kind]).exists(), f"{kind}: {folder}")
+
+
 class IgnoredDataTest(unittest.TestCase):
     def test_generated_data_stays_out_of_git(self):
         self.assertIn("gerador/data/", (REPO / ".gitignore").read_text(encoding="utf-8").splitlines())
