@@ -237,7 +237,7 @@ eles medem e explicam; os outros documentos ficam em `docs/`.
 | Ícones próprios (posto e prefeitura) | MIT, como o código do gerador | |
 | Fontes do pacote de recursos | SIL Open Font License | Noto Sans Regular, Medium e Italic |
 | Ícones do pacote de recursos | derivados de um conjunto MIT | Manter o aviso |
-| Malha das UFs | IBGE | Citar a fonte |
+| Malha das UFs | CC BY 4.0 | O IBGE publica a malha e os derivados dela sob licença compatível com a CC BY 4.0 ([`FONTES.md`](../gerador/FONTES.md), "Licença da malha do IBGE"). Crédito: "limites das UFs: IBGE" |
 | Código do gerador | MIT | |
 
 Texto de crédito do catálogo: `© colaboradores do OpenStreetMap (ODbL 1.0); cobertura do solo: © ESA WorldCover project 2020 / Contains modified Copernicus Sentinel data (2020) processed by ESA WorldCover consortium

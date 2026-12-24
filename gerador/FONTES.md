@@ -355,6 +355,20 @@ Protomaps, na página de acesso aos dados do ESA WorldCover e na página de cré
 A Protomaps avisa que essas regras "are subject to change with the addition of other open datasets": vale reler
 quando a versão maior do esquema subir.
 
+## Licença da malha do IBGE (conferido em 2026-12-24)
+
+Lido em `https://biblioteca.ibge.gov.br/visualizacao/livros/liv102169.pdf`: "Malha Municipal Digital e Áreas Territoriais
+2024, Notas metodológicas 01/2025, Informações Técnicas e Legais para a Utilização dos Dados Publicados", do IBGE (PDF de
+2025-04-25, 48 páginas).
+
+| Fato | Valor |
+|---|---|
+| Licença (p. 8) | "O IBGE disponibiliza a MMD e todos produtos e informações dela derivados sob licença compatível com 'Creative Commons BY 4.0'" |
+| O que ela permite (p. 8) | "que os usuários distribuam, remixem, adaptem e criem a partir deste produto, mesmo para fins comerciais, desde que sejam atribuídos os devidos créditos pela criação original" |
+| O que ela cobre (p. 5 e 9) | "esta publicação abrange outros produtos derivados pela agregação dos polígonos municipais, tais como polígonos em níveis nacional, regionais, estaduais"; as Unidades da Federação estão na lista das unidades territoriais |
+| O que entrou aqui | `license: "CC-BY-4.0"` na fonte `ibge-malha-uf` do contrato (era `null`), no README e no `LICENCA-DADOS.txt` de cada release |
+| Não conferido | A documentação da API de malhas, de onde veio a cópia do repositório, não abre fora de um navegador (403): que a malha da API é um produto derivado da MMD é inferência. A edição de 2025 da nota, que já existe, não foi achada |
+
 ## Primeira geração no GitHub Actions (medido em 2026-10-02)
 
 | Fato | Valor |

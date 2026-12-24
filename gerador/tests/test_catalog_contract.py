@@ -83,6 +83,9 @@ class ContractShapeTest(ContractTestCase):
         self.assertEqual((BUILD["url"], BUILD["uploaded"], {"b3sum": BUILD["b3sum"]}),
                          (build["url"], build["date"], build["checksums"]))
         self.assertEqual({"sha256": config.IBGE_MESH_COPY_SHA256}, sources["ibge-malha-uf"]["checksums"])
+        self.assertEqual({"protomaps-build": "ODbL-1.0", "ibge-malha-uf": "CC-BY-4.0",
+                          "protomaps-basemaps-assets": "OFL-1.1 AND MIT"},
+                         {name: source["license"] for name, source in sources.items()})
         assets = sources["protomaps-basemaps-assets"]
         self.assertEqual((config.ASSETS_REVISION, {"sha256": config.ASSETS_CONTENT_SHA256}),
                          (assets["version"], assets["checksums"]))

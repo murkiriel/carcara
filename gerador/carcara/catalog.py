@@ -175,7 +175,8 @@ def _sources(cat: dict, constants: Mapping[str, str]) -> list:
     if constants.get("IBGE_MESH_COPY_SHA256"):
         sources.append({"id": "ibge-malha-uf", "name": "IBGE, malha das UFs (cópia versionada no repositório)",
                         "url": constants.get("IBGE_MESH_URL"), "date": constants.get("IBGE_MESH_COPY_DATE"),
-                        "license": None, "checksums": {"sha256": constants["IBGE_MESH_COPY_SHA256"]}})
+                        "license": config.IBGE_MESH_LICENSE,
+                        "checksums": {"sha256": constants["IBGE_MESH_COPY_SHA256"]}})
     revision = constants.get("ASSETS_REVISION")
     if revision and constants.get("ASSETS_CONTENT_SHA256"):
         url = constants.get("ASSETS_ARCHIVE_URL")

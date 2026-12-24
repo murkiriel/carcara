@@ -152,7 +152,9 @@ em [`LICENSE`](LICENSE)). Os tiles vêm do build da Protomaps, que também é OD
   2020 / Contains modified Copernicus Sentinel data (2020) processed by ESA WorldCover consortium".
 - Pacote de recursos: fontes Noto Sans sob a SIL Open Font License; ícones derivados de um conjunto MIT; estilos
   prontos gerados pelo `@protomaps/basemaps` (código BSD-3, desenho CC0), com os ícones próprios sob MIT.
-- Recorte por estado: malha das UFs do IBGE.
+- Recorte por estado: malha das UFs do IBGE, que ele publica sob licença compatível com a **CC BY 4.0**
+  ([nota metodológica](https://biblioteca.ibge.gov.br/visualizacao/livros/liv102169.pdf), p. 8). A cópia do repositório
+  (`gerador/ibge_malha_uf.json`) é a da API de malhas, sem mudança; os pacotes não levam os limites dela.
 
 O texto completo do crédito está no `attribution` do `catalogo.json`, e cada release leva também um
 `LICENCA-DADOS.txt`, com a licença e a atribuição. Detalhes em

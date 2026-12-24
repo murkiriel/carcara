@@ -128,6 +128,10 @@ IBGE_MESH_URL = ("https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR"
                  "?formato=application/vnd.geo%2Bjson&intrarregiao=UF&qualidade=maxima")
 IBGE_MESH_COPY = GENERATOR_DIR / "ibge_malha_uf.json"
 IBGE_MESH_COPY_SHA256 = "4435b2e0e62de6d68f5c5387e01efc31655242948ae9434b78a3b5b05582e497"
+# A licença, em SPDX: o IBGE põe a Malha Municipal Digital "e todos produtos e informações dela derivados" sob licença
+# compatível com a Creative Commons BY 4.0, na nota abaixo (FONTES.md, "Licença da malha do IBGE").
+IBGE_MESH_LICENSE = "CC-BY-4.0"
+IBGE_MESH_LICENSE_URL = "https://biblioteca.ibge.gov.br/visualizacao/livros/liv102169.pdf"
 
 USER_AGENT = "carcara-gerador/1"
 

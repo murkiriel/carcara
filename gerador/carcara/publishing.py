@@ -287,7 +287,8 @@ def license_text(cat: dict) -> str:
             "Dados de origem:\n"
             f"- Build da Protomaps de {source['timestamp']}, com dados do OpenStreetMap de {source['osm_timestamp']}: "
             f"{source['url']}\n"
-            "- Recorte por estado: malha de UFs do IBGE, https://servicodados.ibge.gov.br/api/docs/malhas\n\n"
+            "- Recorte por estado: malha de UFs do IBGE, https://servicodados.ibge.gov.br/api/docs/malhas, sob "
+            f"CC BY 4.0 ({config.IBGE_MESH_LICENSE_URL})\n\n"
             f"Gerador (código sob MIT): https://github.com/{config.GITHUB_REPO}\n\n"
             f"{'=' * 78}\n\n{odbl}\n")
 
