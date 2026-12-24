@@ -237,6 +237,99 @@ paralelo. **Nada foi publicado.** Passou nas nove travas de primeira, e depois n
   8,8 minutos para gerar e 4,7 para publicar; 4,88 GB baixados do build; pico de 5,95 GB em disco; pico de 1,1 GB de memória em uso (amostras a cada 30 s). Sobram cerca de 8 GB de disco no pico: o mínimo que o gerador exige para começar (12 GB
   livres) passa por 2 GB.
 
+## Medições com o gerador no ar (2026-12-24)
+
+Só medidas: nada do que é publicado mudou. Foram feitas sobre os arquivos das releases do projeto, sem nenhum pedido à
+Protomaps.
+
+### M7: um pacote "médio", até o zoom 14
+
+Seria um terceiro pacote por estado, entre o leve (zoom 13) e o completo (zoom 15). Tamanho por simulação
+(`pmtiles extract --dry-run --maxzoom=14`) sobre os 27 completos da geração `2026-12-20-50db748c`; o recorte de
+verdade do DF e de Sergipe confirma (15,6 e 15,1 MB).
+
+| | Leve | Médio | Completo |
+|---|---:|---:|---:|
+| Os 27 somados | 1,28 GB | 2,41 GB | 4,66 GB |
+| Mediana | 30 MB | 57 MB | 116 MB |
+| O maior (MG) | 184 MB | 332 MB | 598 MB |
+
+O médio de cada estado, em MB: AC 34, AL 19, AM 116, AP 13, BA 152, CE 67, DF 16, ES 218, GO 97, MA 56, MG 332, MS 57,
+MT 117, PA 106, PB 40, PE 52, PI 54, PR 180, RJ 60, RN 23, RO 28, RR 21, RS 138, SC 117, SE 15, SP 243, TO 35.
+
+O que cada zoom tem, em todos os tiles do DF e de Sergipe (nomes e pontos sem repetir; prédios contados tile a tile):
+
+| | DF, 13 | DF, 14 | DF, 15 | SE, 13 | SE, 14 | SE, 15 |
+|---|---:|---:|---:|---:|---:|---:|
+| Nomes de rua diferentes | 1.603 | 13.959 | 14.597 | 1.380 | 15.011 | 15.080 |
+| Quilômetros na camada `roads` | 28.636 | 28.268 | 30.200 | 42.370 | 41.590 | 42.351 |
+| Postos de combustível | 0 | 107 | 371 | 1 | 86 | 285 |
+| Pontos de todo tipo (`pois`) | 1.785 | 6.913 | 53.731 | 1.063 | 3.582 | 16.875 |
+| Prédios | 529 | 2.207 | 899.560 | 235 | 842 | 138.199 |
+
+- **O médio é o leve com o nome das ruas.** O leve já desenha quase todas as vias, mas no zoom 13 só as principais têm
+  nome. O 14 traz 96% dos nomes no DF e mais de 99% em Sergipe. Só no completo ficam os prédios e quatro de cada cinco
+  pontos.
+- **Pesa quase o dobro do leve** (1,9 vez) e a metade do completo (52%; de 33% no DF a 60% no ES).
+- **Publicar o médio também** levaria a geração de 5,9 para 8,3 GB (29 GB a mais quando houver 12 guardadas) e o pico
+  de disco no GitHub Actions de 5,95 para perto de 8,4 GB, que ainda cabe. Muda o catálogo e quem consome. Decisão
+  X14.
+
+### M8: o que muda de uma geração para a outra
+
+O dono **recusou** a atualização por diferença (baixar só o que mudou desde a geração que a pessoa tem). Fica a
+medida, para o dia em que ele quiser reabrir: o Rio de Janeiro completo (117 MB) e, entre parênteses, o leve (32 MB),
+comparados tile a tile entre quatro gerações do mesmo esquema (4.15.2), com o `zstd` 1.5.5 no nível 3.
+
+| De uma geração a outra | Dias | Tiles mudados | O peso deles | Remendo (`zstd --patch-from`) |
+|---|---:|---:|---:|---:|
+| 2026-12-06 a 12-12 | 6 | 2,8% (9,2%) | 14,8 MB (7,3 MB) | 11,1 MB (4,9 MB) |
+| 2026-12-12 a 12-20 | 8 | 3,3% (13,2%) | 18,1 MB (10,0 MB) | 13,1 MB (6,8 MB) |
+| 2026-12-06 a 12-20 | 14 | 5,2% (17,4%) | 25,0 MB (12,1 MB) | 19,5 MB (8,9 MB) |
+| 2026-11-22 a 12-20 | 28 | 7,4% (24,5%) | 34,9 MB (15,8 MB) | 28,6 MB (12,6 MB) |
+
+- **O ganho:** quem atualiza toda semana baixaria 12 MB em vez de 117 no completo (10%) e 6 em vez de 32 no leve
+  (18%). Uma vez por mês, 29 MB (24%) e 13 MB (39%). É mudança de verdade no mapa: dos tiles mudados que foram
+  abertos, nenhum mudou só na compressão, e de 70% a 85% mudaram nas ruas.
+- **Pelo remendo**, um arquivo por pacote, que só serve para quem tem exatamente a geração anterior. No gerador,
+  0,25 s e 370 MB de memória no RJ (o nível 19 leva 25 s e não diminui o arquivo), mais baixar de volta a geração
+  anterior (5,9 GB) e, se os outros estados mudarem como o RJ, 0,7 GB a mais por release. No celular é rápido, mas
+  pede memória de duas vezes o pacote: 237 MB no RJ, 68 MB no leve dele e, por proporção, 1,2 GB em MG.
+- **Pela lista de tiles**, uma soma por tile num arquivo ao lado do pacote (0,4 MB no RJ, no máximo 73 MB por
+  geração), que serve para quem tem qualquer geração. O celular buscaria do próprio pacote publicado só os trechos que
+  faltam: de 15 a 18 MB por semana no completo, em 500 a 700 pedidos, e de 7 a 10 MB no leve, em cerca de 200. Pede
+  pouca memória, mas montar o arquivo novo vira trabalho de quem consome. Comparar só os diretórios dos dois pacotes
+  não basta: 61 e 96 dos tiles mudados tinham o mesmo tamanho.
+- **Nos dois casos** o celular regrava o arquivo inteiro e precisa do antigo e do novo ao mesmo tempo (o dobro do
+  espaço). O resultado sai idêntico ao publicado, e o sha256 do catálogo confere.
+- **O que não foi medido:** outro estado além do RJ, e o tempo e a memória num celular de verdade.
+
+### M9: por que o Espírito Santo pesa 364 MB
+
+O ES e o RJ têm quase o mesmo número de tiles (54.797 e 57.532), mas o ES pesa o triplo (364,6 contra 117,4 MB).
+
+| Camada | ES | RJ |
+|---|---:|---:|
+| `landuse` (uso do solo) | 260 MB (71%) | 32 MB (27%) |
+| `water` | 52 MB | 12 MB |
+| `roads` | 35 MB | 44 MB |
+| `buildings` | 5 MB | 15 MB |
+| As outras | 12 MB | 14 MB |
+
+A divisão é estimada: cada camada comprimida sozinha, em todos os tiles até o zoom 13 e em um de cada dez dos zooms 14
+e 15, e o peso gravado repartido na mesma proporção.
+
+- **O estado inteiro está desenhado, pasto por pasto.** Os tiles do zoom 13 do ES somam 505 mil polígonos de uso do
+  solo, com 23,5 milhões de vértices; os do RJ, 60 mil, com 2,3 milhões. São mata (31% do peso), lavoura, pasto,
+  macega, eucalipto, rocha e brejo.
+- **De onde vem:** do mapeamento oficial do governo do estado (Geobases, sobre fotos aéreas de 2012 a 2015), importado
+  para o OpenStreetMap em mais de 600 lotes, quase todos entre 2018 e 2020. Dos 155 contornos sorteados no pacote e
+  consultados, 154 dizem `source=GEOBASES 2015` ([`FONTES.md`](FONTES.md), "Uso do solo do Espírito Santo"). A
+  hidrografia do estado também entrou por lotes, o que ajuda a explicar a camada `water`.
+- **Não é defeito, e não há o que fazer no gerador.** O projeto copia os tiles como vêm. Sem a camada, o ES teria
+  perto de 104 MB, mas isso seria reescrever os tiles e apagar do mapa um dado certo. Só muda na origem: no
+  OpenStreetMap ou no perfil da Protomaps.
+
 ## Decisões em aberto
 
 | ID | Decisão | Padrão proposto | Alternativa | Depende de |
@@ -251,6 +344,8 @@ paralelo. **Nada foi publicado.** Passou nas nove travas de primeira, e depois n
 | X10 | Onde ficam os documentos quando o gerador existir | **Aplicado em 2026-10-05**: `FONTES.md` e `PENDENCIAS.md` em `gerador/`; os outros em `docs/` | Tudo em `gerador/` | Fechada |
 | X11 | Visibilidade | **Público desde 2026-10-05**, recriado com um commit só. Nasceu privado; a revisão de abertura foi feita em 2026-10-05: arquivos, histórico inteiro, mensagens, logs das execuções, artefatos, notas e anexos da release e metadados dos pacotes sem dado pessoal, caminho de máquina ou segredo; licenças conferidas | | Dono (a abertura) |
 | X13 | Como os estilos prontos saem | **Dentro do `carcara-recursos.tar.gz`, em `styles/`, proposto em 2026-11-11**, com as folhas de ícones próprias em `sprites/carcara-v4/` e nada do que já havia mudado de lugar ([`docs/ESTILOS.md`](../docs/ESTILOS.md)). Os estilos citam fontes e ícones do mesmo pacote, e quem já abre o pacote de recursos ganha os estilos sem baixar nada a mais; o catálogo e a lista de arquivos da release não mudam | Estilos como arquivos próprios da release (mais arquivos por geração e uma chave nova no catálogo) | Dono. Falta conferir os estilos no MapLibre para Android |
+| X14 | Pacote "médio" por estado (até o zoom 14), além do leve e do completo | Não publicar | Publicar: o nome das ruas por metade do peso do completo, com 2,4 GB a mais por geração e uma entrada nova por estado no catálogo | Dono. Medição M7, feita |
+| X15 | Atualização por diferença (baixar só o que mudou) | **Recusada pelo dono** | O remendo ou a lista de tiles da medição M8 | Só volta se o dono pedir. Medição M8, feita |
 
 X7, X8 e X12 tratavam da etapa B e estão na seção "Etapa B (sem data)", no fim.
 

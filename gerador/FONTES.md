@@ -316,6 +316,16 @@ Lido com `gh run list` e `gh run view` no workflow `gerar` e com `gh release lis
 | O commit de um robô conta como atividade | Visto em dois repositórios públicos que só recebem commits de workflow. Num, o último commit de gente é de 2022-08-16 e o último do robô, de 2024-09-10 19:44 UTC; o agendamento foi desligado (`disabled_inactivity`) em 2024-11-09 20:06 UTC, 60 dias depois do robô. O outro segue ativo, só com commits de robô desde 2026-02-01 | API do GitHub: `simonw/scrape-san-mateo-fire-dispatch` e `simonw/scrape-hacker-news-by-domain` |
 | Actions que fabricam atividade | Uma das mais usadas está bloqueada pelo GitHub por violar os termos de uso (2025-04-21) | API do GitHub: `gautamkrishnar/keepalive-workflow` |
 
+## Uso do solo do Espírito Santo (conferido em 2026-12-24)
+
+O que sustenta a medição M9 de [`PENDENCIAS.md`](PENDENCIAS.md).
+
+| Item | Valor | De onde |
+|---|---|---|
+| Levantamento | Do Geobases, o órgão de geografia do estado, sobre "aerofotografias tiradas entre os anos de 2012 e 2015", cobrindo o estado inteiro. A página traz a etiqueta escolhida para cada classe (mata nativa, macega, brejo, afloramento rochoso, eucalipto, café e outras) | Wiki do OpenStreetMap, "Espírito Santo (state)/Importação do Uso e Ocupação de Solos" |
+| No pacote | 168 feições de uso do solo sorteadas no zoom 15 do `carcara-ES.pmtiles` da `2026-12-20-50db748c`, 24 de cada um dos sete tipos mais comuns: 154 das 155 linhas dizem `source=GEOBASES 2015`; as 13 relações não têm `source`. A última edição de 144 das 155 é de 2018 a 2020 | API do OpenStreetMap (`/api/0.6/ways` e `/api/0.6/relations`) |
+| Lotes | Dos 45 conjuntos de edição olhados, 40 se chamam "Uso e Ocupação dos Solos Capixabas", com número de lote até 613 | API do OpenStreetMap (`/api/0.6/changesets`) |
+
 ## Dependências e actions travadas (conferido em 2026-11-11)
 
 As actions foram resolvidas pela etiqueta exata que a `@v7` usada até então apontava, com

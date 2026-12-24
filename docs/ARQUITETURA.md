@@ -58,8 +58,10 @@ perto: o maior, MG, tem 595 MB na geração `2026-11-09-486b0133`.
 
 ### Pacote leve
 
-Além do completo, cada estado tem um pacote **leve**, até o zoom 13. É o mesmo recorte com menos zooms: sem o
-detalhe de rua dos zooms 14 e 15. Serve para quem tem pouco espaço ou quer o estado inteiro só como visão geral.
+Além do completo, cada estado tem um pacote **leve**, até o zoom 13. É o mesmo recorte com menos zooms, sem o detalhe
+dos zooms 14 e 15: quase todas as ruas estão lá, mas só as principais têm nome, e faltam os prédios e quase todos os
+pontos (medição M7 de [`PENDENCIAS.md`](../gerador/PENDENCIAS.md)). Serve para quem tem pouco espaço ou quer o estado
+inteiro só como visão geral.
 
 - O leve é recortado do arquivo completo já baixado; não custa nada a mais ao build da Protomaps.
 - Completo e leve do mesmo estado não se somam: o completo contém tudo o que o leve tem. Quem instala o completo

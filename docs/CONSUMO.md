@@ -103,8 +103,8 @@ para isso).
 ## Zoom
 
 - Os pacotes de estado vão do zoom 0 ao 15; o pacote leve de cada estado, do 0 ao 13; a base, do 0 ao 9.
-- Com o pacote leve, declarar `maxzoom: 13` na fonte: do zoom 14 em diante o mapa amplia o tile do 13, sem o
-  detalhe de rua.
+- Com o pacote leve, declarar `maxzoom: 13` na fonte: do zoom 14 em diante o mapa amplia o tile do 13. As ruas locais
+  aparecem, mas sem nome, e faltam os prédios e quase todos os pontos.
 - **Não existe dado acima do zoom 15.** Declarar `maxzoom: 15` na fonte: o MapLibre amplia o tile do zoom 15
   para os zooms maiores. Um desenhador próprio precisa fazer o mesmo.
 - Onde só a base está instalada, o mapa tem detalhe até o zoom dela e é ampliado dali em diante.
