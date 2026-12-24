@@ -353,7 +353,7 @@ X7, X8 e X12 tratavam da etapa B e estão na seção "Etapa B (sem data)", no fi
 
 | Risco | Efeito | O que reduz |
 |---|---|---|
-| A Protomaps muda o endereço ou o formato do índice de builds, ou deixa de publicar o build | A geração para | Ler sempre o índice; a geração falha com mensagem clara e os pacotes publicados continuam valendo. Só a etapa B eliminaria a dependência, e ela não tem data: é o risco que a decisão D6 aceita |
+| A Protomaps muda o endereço ou o formato do índice de builds, ou deixa de publicar o build | A geração para | Ler sempre o índice; a geração falha com mensagem clara e os pacotes publicados continuam valendo. Só a etapa B eliminaria a dependência, e ela não tem data: é o risco que a decisão D6 aceita. O caminho, conferido, está na seção "Plano B" |
 | A Protomaps sobe a versão maior do esquema (4 para 5) | Estilos escritos para a 4 podem deixar de desenhar | O gerador recusa versão maior inesperada; o catálogo publica a versão; a troca vira decisão deliberada, com aviso |
 | Um estado passa de 2 GiB | O arquivo não entra na release | Hoje o maior tem 592 MB (medição M1): falta um fator de três. A trava de tamanho antes de publicar continua; decisão X5 |
 | O recorte corta o conteúdo do tile na borda da região | Divisas com falhas no mapa | Afastado pela medição M4 com o `pmtiles` 1.31.2: o tile vem inteiro. A trava "Divisa" pega se outra versão da ferramenta mudar isso |
@@ -362,7 +362,7 @@ X7, X8 e X12 tratavam da etapa B e estão na seção "Etapa B (sem data)", no fi
 | O agendamento do GitHub atrasa ou pula disparos | Geração atrasada | Dois disparos por dia, e a regra do domingo tenta de novo nos dias seguintes; o cron fica fora do minuto zero; ver "Lições herdadas" em [`GERACAO.md`](../docs/GERACAO.md) |
 | O agendamento para de vez: workflow desligado, ou 60 dias sem commit | Ninguém gera, nada falha e a publicada envelhece em silêncio | Desde 2026-12-24, o workflow `vigia`, separado, abre a issue "Publicação parada" entre o 9º e o 10º dia ([`GERACAO.md`](../docs/GERACAO.md), "Vigia"). O que ele não cobre: o próprio vigia ser desligado à mão |
 | A API de malhas do IBGE não responde ao GitHub Actions | Toda geração agendada parava no começo, e a publicada envelhecia | **Resolvido em 2026-11-09**, como no Andorinha: a malha vai versionada em `gerador/ibge_malha_uf.json`, conferida pelo sha256 do config, e a geração não acessa mais o IBGE. De 2026-11-04 a 2026-11-09 as gerações agendadas falharam por isso (a API dava timeout nas 5 tentativas a partir do Actions). Trocar a malha (uma divisa mudou) é feito à mão, com o sha256 novo |
-| Um erro que só exista no caminho do agendamento | Aparece no primeiro disparo agendado que gerar | Visto em 2026-10-06: a geração agendada gerou e publicou sozinha (release `2026-10-06-681837e0`, catálogo e README commitados pelo robô). Visto de novo com a regra do domingo: em 2026-11-09 (segunda), depois dos domingos que falharam pelo IBGE, um disparo agendado gerou e publicou a `2026-11-09-486b0133`, e os disparos de 2026-11-09 a 2026-11-11 pararam no job `interval`. Falta ver um domingo normal |
+| Um erro que só exista no caminho do agendamento | Aparece no primeiro disparo agendado que gerar | Visto em 2026-10-06: a geração agendada gerou e publicou sozinha (release `2026-10-06-681837e0`, catálogo e README commitados pelo robô). Visto de novo com a regra do domingo: em 2026-11-09 (segunda), depois dos domingos que falharam pelo IBGE, um disparo agendado gerou e publicou a `2026-11-09-486b0133`, e os disparos de 2026-11-09 a 2026-11-11 pararam no job `interval`. Os seis domingos de 2026-11-15 a 2026-12-20 geraram e publicaram sozinhos |
 | A máquina do GitHub Actions fica sem disco para a geração inteira | A geração para antes de baixar qualquer coisa (exige 12 GB livres; em 2026-10-02 havia 14) | Decisão do dono em 2026-10-02: se o disco virar problema, **dividir a geração em tarefas** (por exemplo, um job por grupo de estados, cada um enviando os seus arquivos, e um job final que valida, monta o catálogo e publica). Não feito: hoje cabe numa execução só |
 | Crédito ou licença da etapa A mal redigidos | Problema ao abrir o repositório | Conferido em 2026-10-02 ([`FONTES.md`](FONTES.md), "Crédito pedido pelas fontes"): faltava citar o ESA WorldCover, e o catálogo passou a citar. Visto em 2026-10-05: o crédito **dentro** de cada `.pmtiles` (o campo `attribution` dos metadados, que o MapLibre mostra sozinho) é o da origem, só "© OpenStreetMap"; o do ESA WorldCover está no catálogo, nas notas da release e no README. **Decidido pelo dono no mesmo dia:** a geração passa a escrever o crédito inteiro, com o do ESA, dentro de cada arquivo (`config.EMBEDDED_ATTRIBUTION`, por `pmtiles edit` antes do sha256), a partir da próxima geração |
 | Tiles mais ricos pesam mais para desenhar em aparelhos fracos | Mapa mais lento no zoom 15 real do que no zoom 13 ampliado | Medir em quem consome; a saída é otimizar o desenho, não empobrecer o pacote |
@@ -385,6 +385,39 @@ Cumprida: o repositório ficou público e com gerações publicadas em 2026-10-0
 3. Repositório privado, gerador da etapa A com testes, primeira geração à mão.
 4. Workflow agendado e limpeza de releases, no molde dos irmãos.
 5. Revisão do dono e abertura.
+
+## Plano B: se a Protomaps parar (conferido em 2026-12-24)
+
+Nada some no mesmo dia: a geração falha com mensagem clara, o vigia avisa em até 10 dias e as gerações publicadas
+continuam no ar. O caminho é a etapa B com o **mesmo perfil** que faz os builds de hoje, e para quem consome nada
+muda. Endereços, versões e opções foram conferidos na origem ([`FONTES.md`](FONTES.md), "Plano B"); **nada foi rodado
+aqui**.
+
+1. **Guardar antes**, com a Protomaps ainda no ar, o que só ela hospeda: o `daylight-landcover.gpkg` (36 MB), o perfil
+   (`protomaps/basemaps`, commit `42ffaaa4`) e o programa `pmtiles`. As fontes e os ícones já estão no
+   `carcara-recursos.tar.gz` de cada release.
+2. **Baixar o extrato do Brasil:** `https://download.geofabrik.de/south-america/brazil/brazil-latest.osm.pbf`
+   (2,12 GB, todo dia, com o `.md5` ao lado). De reserva, o de `download.openstreetmap.fr` (2,37 GB).
+3. **Compilar o perfil** com Java 21 e Maven (não há versão pronta para baixar). É a versão 4.15.2, a mesma dos builds
+   que recortamos, com o Planetiler 0.10.2; o 0.11 já pede Java 25, então não subir junto.
+4. **Gerar o Brasil inteiro** (decisão D7). O perfil baixa sozinho mais 2,5 GB de fontes auxiliares. Sem o `--force`
+   do exemplo oficial, que também cala o aviso de disco e memória insuficientes:
+
+   ```
+   cd basemaps/tiles && mvn clean package -DskipTests
+   java -Xmx4g -jar target/protomaps-basemap-HEAD-with-deps.jar --download \
+       --osm_path=<pasta>/brazil-latest.osm.pbf --output=<pasta>/brasil.pmtiles
+   ```
+
+5. **Recortar** com os comandos de hoje, com o arquivo local no lugar do endereço do build. No gerador mudam o
+   `carcara/sources.py`, que hoje só lê o índice da Protomaps, e o bloco `source` do catálogo (`osm-extract`, já
+   previsto). As travas ficam como estão.
+6. **Máquina, por conta e não por medida:** o Planetiler pede de disco 1 GB mais 5 a 10 vezes o extrato (12 a 22 GB) e
+   de memória metade dele (1 GB). O GitHub Actions gratuito tem 4 processadores, 16 GB de memória e 14 GB de disco: a
+   memória sobra, e o disco não chega para isso mais os nossos 5,9 GB. São dois jobs, ou uma máquina de casa. O tempo,
+   por proporção com o planeta, vai de 6 a 32 minutos; com as partes fixas e o zoom 15, contar com até 1 hora.
+
+No dia, ensaiar antes com uma região da Geofabrik (a `centro-oeste` tem o DF e Goiás) e passar as travas nela.
 
 ## Etapa B (sem data)
 

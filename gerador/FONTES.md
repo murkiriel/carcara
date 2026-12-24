@@ -286,12 +286,9 @@ por estado está em [`PENDENCIAS.md`](PENDENCIAS.md), seção "Geração complet
 
 | Afirmação | Onde aparece | Como conferir |
 |---|---|---|
-| O disparo agendado do workflow `gerar` gerando num domingo normal, com a regra do domingo | GERACAO, PENDENCIAS | Olhar os runs agendados do domingo 2026-11-15. O resto da regra foi visto (seção "Agendamento com a regra do domingo") |
 | O OpenMapTiles vai só até o zoom 14 | DECISOES (D5) | Documentação do OpenMapTiles |
 | A Protomaps publica estilos prontos em mais de uma variação de cores | CONSUMO | Repositório `protomaps/basemaps`, pasta de estilos |
-| Opções `--osm_path` e `--output` do Planetiler | GERACAO | Documentação do Planetiler, na versão do perfil escolhida |
-| Fontes auxiliares que o perfil baixa (quais e quanto pesam) | GERACAO | Não será conferido: é da etapa B, que não está planejada |
-| A etapa B cabe na máquina gratuita do GitHub Actions | GERACAO | Não será conferido: é da etapa B, que não está planejada |
+| O tempo, a memória e o disco que a etapa B gasta de verdade | GERACAO, PENDENCIAS ("Plano B") | Não será medido: a etapa B não está planejada. Há só a conta, com os números do Planetiler (seção "Plano B") |
 | O MapLibre desenha um pacote real num aparelho de verdade (no emulador, a leitura por `pmtiles://file://` já foi conferida) | CONSUMO | Teste em um aparelho ARM |
 | O GitHub não serve bem leitura por faixas direto do navegador | CONSUMO | Teste com um arquivo de release |
 
@@ -305,6 +302,7 @@ Lido com `gh run list` e `gh run view` no workflow `gerar` e com `gh release lis
 | Nova tentativa no dia seguinte | O disparo agendado de 2026-11-09 às 16:19 UTC (segunda), no commit `ae0be2c` (malha versionada), passou pelo `interval`, gerou e publicou a `2026-11-09-486b0133` |
 | Parada no meio da semana | Os quatro disparos agendados seguintes (2026-11-09 22:22, 2026-11-10 14:52 e 19:44, 2026-11-11 14:22 UTC) terminaram com o `interval` em sucesso e o `generate` pulado |
 | Releases no ar | Três: `2026-10-05-5b5261c4`, `2026-10-06-681837e0` e `2026-11-09-486b0133`, a última marcada como mais recente |
+| Domingos normais (conferido em 2026-12-24) | Nos seis domingos de 2026-11-15 a 2026-12-20, o primeiro disparo agendado do dia terminou com sucesso, e o commit "Geração …" do robô entrou de 10 a 21 minutos depois do começo dele |
 
 ## Agendamento do GitHub (conferido em 2026-12-24)
 
@@ -315,6 +313,25 @@ Lido com `gh run list` e `gh run view` no workflow `gerar` e com `gh release lis
 | Disparo perdido | "If the load is sufficiently high enough, some queued jobs may be dropped"; o começo de cada hora é o pior horário | a primeira página |
 | O commit de um robô conta como atividade | Visto em dois repositórios públicos que só recebem commits de workflow. Num, o último commit de gente é de 2022-08-16 e o último do robô, de 2024-09-10 19:44 UTC; o agendamento foi desligado (`disabled_inactivity`) em 2024-11-09 20:06 UTC, 60 dias depois do robô. O outro segue ativo, só com commits de robô desde 2026-02-01 | API do GitHub: `simonw/scrape-san-mateo-fire-dispatch` e `simonw/scrape-hacker-news-by-domain` |
 | Actions que fabricam atividade | Uma das mais usadas está bloqueada pelo GitHub por violar os termos de uso (2025-04-21) | API do GitHub: `gautamkrishnar/keepalive-workflow` |
+
+## Plano B (conferido em 2026-12-24)
+
+O que sustenta a seção "Plano B" de [`PENDENCIAS.md`](PENDENCIAS.md). Nada foi rodado aqui.
+
+| Item | Valor | De onde |
+|---|---|---|
+| Extrato do Brasil na Geofabrik | `https://download.geofabrik.de/south-america/brazil/brazil-latest.osm.pbf` leva ao arquivo do dia (`brazil-261223.osm.pbf`, 2.123.879.370 bytes, de 2026-12-23 23:21 UTC); md5 em `brazil-latest.osm.pbf.md5`. O endereço antigo, sem a pasta `brazil/`, redireciona (301). Há também cinco regiões: `centro-oeste`, `nordeste`, `norte`, `sudeste` e `sul` | Pedidos `HEAD` e `https://download.geofabrik.de/index-v1-nogeom.json` |
+| Extrato no openstreetmap.fr | `https://download.openstreetmap.fr/extracts/south-america/brazil-latest.osm.pbf`, 2.368.215.319 bytes, dados de 2026-12-23 01:16 UTC (`brazil.state.txt`); md5 em `brazil.osm.pbf.md5`. Responde 502 a `HEAD` e 206 a `GET` com `Range` | Pedidos ao servidor |
+| Perfil | `protomaps/basemaps`, commit `42ffaaa4a85a41bfcb23e43cc0f5b492a5eca123` (2026-09-11), versão 4.15.2, a mesma do build de 2026-12-24. O projeto não publica versão compilada | `Basemap.java` e a API do GitHub |
+| Planetiler do perfil | 0.10.2, com Java 21. O mais novo, 0.11.2, pede Java 25 | `tiles/pom.xml` e o README do Planetiler nas duas versões |
+| Comando | `mvn clean package -DskipTests` e depois `java -Xmx2g -jar target/protomaps-basemap-HEAD-with-deps.jar --osm_path=… --output=… --force --download …`: é o que o teste automático do próprio projeto roda, com sucesso neste commit | `render-tests/generate_pmtiles.sh` e o workflow `render.yml` |
+| O que o `--force` faz | "overwriting output file and ignore disk/RAM warnings" | `PlanetilerConfig.java`, `v0.10.2` |
+| Fontes auxiliares, 2,5 GB | Natural Earth (`naciscdn.org`, 446 MB); polígonos de mar e de terra do mundo (`osmdata.openstreetmap.de`, 938 e 959 MB, refeitos todo dia); cobertura do solo (36 MB, abaixo); QRank (`qrank.toolforge.org`, 126 MB); letras devanágari (`wipfli.github.io`, 0,8 MB) | `Basemap.java` e um `HEAD` em cada endereço, todos com resposta 200 |
+| Cobertura do solo | `https://r2-public.protomaps.com/datasets/daylight-landcover.gpkg`, 36.057.088 bytes, de 2024-03-28, sha256 `46536607dd51665fd2a8b0f2912084a5d95680f4f0f9a31873248d85fcebc199`. É a camada `landcover`, dos zooms 0 a 7, e a única fonte que está no servidor da Protomaps | Baixado; `Landcover.java` |
+| Disco e memória | "at least 1GB of free SSD disk space plus 5-10x the size of the .osm.pbf file" e "at least 0.5x as much free RAM as the input .osm.pbf file size" | README do Planetiler, `v0.10.2` |
+| Tempo | O planeta (73 GB), no perfil OpenMapTiles até o zoom 14: 3h35 com 8 processadores e 16 GB de memória, 18h18 com 2 e 8 GB. O extrato do Brasil é 2,9% disso. O perfil da Protomaps diz fazer o planeta em "2-3 hours on a modest computer" | Tabela "Benchmarks" do README do Planetiler e README do perfil |
+| Máquina do GitHub Actions em repositório público | `ubuntu-latest`: 4 processadores, 16 GB de memória e 14 GB de disco | `github/docs`, `data/reusables/actions/supported-github-runners.md` |
+| Cópia no Source Cooperative | `https://data.source.coop/protomaps/openstreetmap/v4.pmtiles`, 134,8 GB, parada em 2026-03-31: mais velha que qualquer geração publicada aqui | Pedido `HEAD` |
 
 ## Uso do solo do Espírito Santo (conferido em 2026-12-24)
 

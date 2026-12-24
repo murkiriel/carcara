@@ -90,23 +90,12 @@ para armazenamento próprio. Um recorte por semana é exatamente essa cópia. Cu
 O basemap da Protomaps é gerado por um perfil aberto do Planetiler (Java 21 ou mais novo). O mesmo perfil,
 aplicado ao extrato do Brasil, produz tiles no mesmo esquema.
 
-### Passo a passo previsto
+### Passo a passo
 
-1. **Baixar o extrato do Brasil** e o md5 publicado ao lado. O endereço usado pelos tiles de roteamento é
-   `https://download.openstreetmap.fr/extracts/south-america/brazil-latest.osm.pbf`.
-2. **Gerar o Brasil inteiro** com o perfil da Protomaps, numa versão fixada. O README do perfil dá o exemplo
-   `java -jar target/*-with-deps.jar --download --force --area=monaco`. Para o Brasil, a forma provável é:
-
-   ```
-   java -jar protomaps-basemap-<versão>-with-deps.jar --download --osm_path=brazil-latest.osm.pbf \
-       --output=brasil.pmtiles
-   ```
-
-   As opções `--osm_path` e `--output` são do Planetiler e foram escritas de memória. O perfil baixa também as
-   fontes auxiliares que usa (Natural Earth e outras). O comando exato e a lista das fontes precisam ser
-   conferidos na versão escolhida (medição M6).
-3. **Recortar por estado**, agora de um arquivo local, com os mesmos comandos da etapa A.
-4. **Validar e publicar** como na etapa A.
+Baixar o extrato do Brasil, gerar o Brasil inteiro com o perfil numa versão fixada, recortar por estado do arquivo
+local e validar e publicar como na etapa A. Os endereços, as versões, o comando e a conta de tempo, memória e disco,
+conferidos em 2026-12-24, estão em [`PENDENCIAS.md`](../gerador/PENDENCIAS.md), "Plano B": é a saída se a Protomaps
+parar.
 
 ### Regras da etapa B
 
@@ -121,9 +110,8 @@ aplicado ao extrato do Brasil, produz tiles no mesmo esquema.
 
 ### O que a etapa B exige da máquina
 
-Não medido. O README do perfil diz que ele gera o planeta em 2 a 3 horas, sem dizer em que máquina; o Brasil é
-uma fração disso. Falta saber se cabe na máquina gratuita do GitHub Actions em memória, disco e tempo, contando as
-fontes auxiliares que o perfil baixa. Seria a medição M6, que não será feita enquanto a etapa B não tiver data.
+Não medido. Pela conta do "Plano B", a memória e o tempo cabem na máquina gratuita do GitHub Actions; o disco, não
+num job só. Medir seria a M6, que não será feita enquanto a etapa B não tiver data.
 
 ## Travas antes de publicar
 
