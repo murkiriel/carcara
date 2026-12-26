@@ -8,7 +8,7 @@ Actions ligadas. Uma issue notifica quem acompanha o repositório e fica visíve
 O mesmo desenho para as duas: falhou, abre a issue (ou comenta nela, se já estiver aberta), com o link da execução; deu
 certo, comenta e fecha, se estiver aberta; não houve o que conferir, não faz nada, nem consulta o GitHub.
 - "Geração falhando": o job `alert` do workflow gerar chama scripts/alert.py no fim de toda execução agendada. Falhou
-  quando o interval ou o generate falhou; passou quando a geração gerou e publicou.
+  quando o interval ou o generate falhou ou foi cancelado (passar do tempo); passou quando a geração gerou e publicou.
 - "Publicação parada": o workflow vigia, separado, chama scripts/watch.py todo dia. Falhou quando a geração publicada
   (`built_at` do catalogo.json) tem mais de `STALE_DAYS` dias. Pega o silêncio, que a outra não vê: o gerar desligado,
   o agendamento que não dispara, o interval que diz "ainda não" por engano. Fica fora do gerar porque um aviso que
@@ -96,8 +96,10 @@ TITLE = GENERATION.title
 
 
 def outcome(interval: str, generate: str) -> str:
-    """'falhou', 'ok' ou 'nada', a partir dos resultados dos jobs (success, failure, cancelled, skipped)."""
-    if interval == "failure" or generate == "failure":
+    """'falhou', 'ok' ou 'nada', a partir dos resultados dos jobs (success, failure, cancelled, skipped). O job do aviso só
+    roda em execução agendada (o `if` do workflow), e ali 'cancelled' conta como falha: é como termina o job que passa do
+    timeout-minutes ("GitHub automatically cancels it"). Pulado (o interval disse "ainda não") não diz nada."""
+    if {interval, generate} & {"failure", "cancelled"}:
         return "falhou"
     if generate == "success":
         return "ok"

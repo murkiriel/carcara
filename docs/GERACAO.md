@@ -162,7 +162,8 @@ workflow a consulta por `scripts/due.py`.
 - Uma geração por vez: um disparo que chega com outra em curso espera, não cancela.
 - Se a geração falhar, tenta de novo no disparo seguinte: o `built_at` publicado continua velho.
 - No agendamento, só roda no repositório oficial: um fork não gera sozinho.
-- Job `alert`, como no Andorinha e no Pardal: no agendamento, se o `interval` ou o `generate` falhar, abre a issue
+- Job `alert`, como no Andorinha e no Pardal: no agendamento, se o `interval` ou o `generate` falhar ou for
+  cancelado (é como termina o job que passa do `timeout-minutes`, e o aviso não saía até 2026-12-26), abre a issue
   "Geração falhando", com o link do run; cada falha seguinte comenta nela em vez de abrir outra, e a primeira geração
   que dá certo a fecha (`scripts/alert.py`, lógica em `carcara/alert.py`). Só tem permissão de ler o repositório e
   mexer em issues. Disparo à mão não avisa: quem disparou já está olhando.

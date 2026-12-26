@@ -142,9 +142,10 @@ jobs:
           python scripts/publish.py --release --commit --push $ACCEPT_DROP
 
   alert:
-    # Aviso de falha, como no Andorinha e no Pardal: numa execução agendada que falhou, abre a issue "Geração falhando"
-    # (ou comenta nela); na primeira que gerar e publicar, comenta e fecha (scripts/alert.py). À mão não avisa: quem
-    # disparou está olhando. Sem isto, as gerações agendadas de 2026-11-04 a 2026-11-09 falharam sem ninguém saber.
+    # Aviso de falha, como no Andorinha e no Pardal: numa execução agendada que falhou ou passou do tempo, abre a issue
+    # "Geração falhando" (ou comenta nela); na primeira que gerar e publicar, comenta e fecha (scripts/alert.py). À mão
+    # não avisa: quem disparou está olhando. Sem isto, as gerações agendadas de 2026-11-04 a 2026-11-09 falharam sem
+    # ninguém saber.
     needs: [interval, generate]
     if: always() && github.event_name == 'schedule' && github.repository == 'Murkiriel/carcara'
     runs-on: ubuntu-24.04
