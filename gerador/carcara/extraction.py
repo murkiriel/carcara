@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple, Union
 
 from . import config
 
@@ -184,9 +184,10 @@ def header(path: Path) -> Header:
         raise RuntimeError(f"{path.name}: {e}") from e
 
 
-def metadata(path: Path) -> Dict[str, object]:
-    """Os metadados que o arquivo carrega: versão do esquema, crédito, data dos dados, lista de camadas."""
-    done = _run(["show", str(path), "--metadata"], stderr=subprocess.PIPE)
+def metadata(source: Union[str, Path]) -> Dict[str, object]:
+    """Os metadados que o arquivo carrega: versão do esquema, crédito, data dos dados, lista de camadas. `source` é um
+    arquivo ou um endereço, e de um endereço a ferramenta só busca o começo do arquivo, sem nenhum tile."""
+    done = _run(["show", str(source), "--metadata"], stderr=subprocess.PIPE)
     try:
         if done.returncode != 0:
             raise ValueError(done.stderr)
@@ -195,7 +196,8 @@ def metadata(path: Path) -> Dict[str, object]:
             raise ValueError("não é um objeto")
         return data
     except ValueError as e:
-        raise RuntimeError(f"pmtiles show --metadata recusou {path.name}: {str(e)[:300]}") from e
+        name = str(source).rsplit("/", 1)[-1]
+        raise RuntimeError(f"pmtiles show --metadata recusou {name}: {str(e)[:300]}") from e
 
 
 def set_attribution(path: Path, text: str) -> None:

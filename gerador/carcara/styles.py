@@ -37,9 +37,6 @@ DENSITIES = {"": 1, "@2x": 2}
 # Folga, em pixels de 1x, entre a folha de origem e a fileira dos ícones próprios, e entre um ícone e outro.
 GAP = 1
 
-# As camadas do esquema protomaps-basemap 4.x que os pacotes têm (`vector_layers` dos metadados, versão 4.15.2).
-SCHEMA_LAYERS = ("earth", "landcover", "landuse", "water", "buildings", "boundaries", "roads", "places", "pois")
-
 # O que o aplicativo troca no estilo, e o nome da fonte de tiles.
 RESOURCES_TOKEN = "{recursos}"
 TILES_TOKEN = "{tiles}"
@@ -266,7 +263,7 @@ def problems(name: str, data: bytes, files: Dict[str, bytes]) -> List[str]:
         if layer.get("type") != "background":
             if layer.get("source") != SOURCE:
                 found.append(f"{name}: a camada {layer_id} lê a fonte {layer.get('source')!r}, não \"{SOURCE}\"")
-            if layer.get("source-layer") not in SCHEMA_LAYERS:
+            if layer.get("source-layer") not in config.SCHEMA_LAYERS:
                 wrong_layers.add(f"{layer_id} ({layer.get('source-layer')})")
         layout, paint = layer.get("layout") or {}, layer.get("paint") or {}
         for value in _text_fonts(layout):

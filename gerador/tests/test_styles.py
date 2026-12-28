@@ -63,7 +63,7 @@ class CommittedStylesTest(unittest.TestCase):
     def test_only_layers_of_the_schema(self):
         for flavor in styles.FLAVORS:
             used = {layer["source-layer"] for layer in load(flavor)["layers"] if "source-layer" in layer}
-            self.assertLessEqual(used, set(styles.SCHEMA_LAYERS), flavor)
+            self.assertLessEqual(used, set(config.SCHEMA_LAYERS), flavor)
             self.assertNotIn("transit", used)
             self.assertNotIn("physical_point", used)
 
@@ -71,7 +71,7 @@ class CommittedStylesTest(unittest.TestCase):
         text = (config.REPO / "docs" / "CONSUMO.md").read_text(encoding="utf-8")
         line = next(line for line in text.splitlines() if "têm nove camadas" in line)
         following = text[text.index(line):text.index(line) + 400]
-        for layer in styles.SCHEMA_LAYERS:
+        for layer in config.SCHEMA_LAYERS:
             self.assertIn(f"`{layer}`", following)
 
     def test_only_the_three_fonts_of_the_pack(self):

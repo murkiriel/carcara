@@ -2,21 +2,29 @@
 
 O build é escolhido sempre pelo índice (`builds.json`), nunca por um endereço montado com a data: a Protomaps guarda
 os builds da última semana e avisa que os endereços podem mudar. Um build de outra versão maior do esquema é
-recusado, para a troca de versão ser uma decisão e não um acidente.
+recusado, para a troca de versão ser uma decisão e não um acidente. O índice só sabe quando o arquivo subiu; a data dos
+dados e as camadas são lidas do próprio build, antes de baixar os 5 GB.
 """
 from __future__ import annotations
 
 import json
 import re
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from . import config, net
+from . import config, extraction, net, schedule
 from .util import file_hash
 
 # Espera base entre tentativas, em segundos (multiplicada pelo número da tentativa). Os testes zeram.
 RETRY_DELAY = 10
+
+# O metadado em que fica a data do planeta do OpenStreetMap de que os tiles foram feitos (escrito pelo Planetiler).
+OSM_DATE = "planetiler:osm:osmosisreplicationtime"
+
+# Quanto uma data de fora pode estar adiante do relógio daqui sem ser um erro.
+_CLOCK_SLACK = timedelta(hours=1)
 
 # O `key` do índice vira parte de um endereço e de nomes locais: só um nome de arquivo simples.
 _BUILD_KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*\.pmtiles$")
@@ -58,20 +66,66 @@ def build_id(build: Dict[str, object]) -> str:
     return identifier
 
 
+def _age(what: str, moment: datetime, now: Optional[datetime]) -> timedelta:
+    """Há quanto tempo foi `moment` (`now` injetável nos testes). Lança se ele está no futuro: uma data adiantada
+    passaria por qualquer limite de idade e, publicada, barraria as gerações seguintes como mais antigas que ela."""
+    age = (now or datetime.now(timezone.utc)) - moment
+    if age < -_CLOCK_SLACK:
+        raise RuntimeError(f"{what} está no futuro: {moment.isoformat()}")
+    return age
+
+
 def check_build_age(build: Dict[str, object], now: Optional[datetime] = None) -> None:
     """Falha se o build mais novo do índice tem mais de `config.MAX_BUILD_AGE_DAYS` dias (`now` injetável nos
     testes). Sem isto, uma Protomaps parada viraria uma "geração de domingo" com dados de dias atrás e a data de hoje."""
-    now = now or datetime.now(timezone.utc)
     try:
         uploaded = datetime.fromisoformat(str(build["uploaded"]).replace("Z", "+00:00"))
     except ValueError as e:
         raise RuntimeError(f"a data do build não é legível: {build['uploaded']!r}") from e
     if uploaded.tzinfo is None:
         uploaded = uploaded.replace(tzinfo=timezone.utc)
-    age = now - uploaded
+    age = _age("a data do build mais novo da Protomaps", uploaded, now)
     if age > timedelta(days=config.MAX_BUILD_AGE_DAYS):
         raise RuntimeError(f"o build mais novo da Protomaps é de {str(build['uploaded'])[:10]} (há {age.days} dias, "
                            f"o limite é {config.MAX_BUILD_AGE_DAYS}); a Protomaps parou?")
+
+
+def _build_metadata(build: Dict[str, Any], attempts: int = 3) -> Dict[str, object]:
+    """Os metadados do arquivo do build, lidos pelo endereço dele."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return extraction.metadata(str(build["url"]))
+        except RuntimeError as e:  # a ferramenta não diz se foi a rede
+            if attempt == attempts:
+                raise
+            print(f"[build] {str(e).splitlines()[0]}; tentando de novo")
+            time.sleep(RETRY_DELAY * attempt)
+    raise AssertionError("attempts tem de ser pelo menos 1")
+
+
+def check_build_contents(build: Dict[str, Any], now: Optional[datetime] = None) -> str:
+    """Confere o que o arquivo do build diz dele mesmo e devolve a data dos dados do OpenStreetMap, como está nele.
+
+    Lança se a versão não é a do índice, se falta uma camada do esquema (config.SCHEMA_LAYERS) ou se os dados não têm
+    data, são do futuro ou têm mais de `config.MAX_OSM_AGE_DAYS` dias (`now` injetável nos testes)."""
+    metadata, key = _build_metadata(build), build["key"]
+    if str(metadata.get("version")) != str(build["version"]):
+        raise RuntimeError(f"o build {key} é do esquema {metadata.get('version')}, e o índice diz {build['version']}")
+    layers = metadata.get("vector_layers")
+    found = {layer.get("id") for layer in layers if isinstance(layer, dict)} if isinstance(layers, list) else set()
+    missing = [layer for layer in config.SCHEMA_LAYERS if layer not in found]
+    if missing:
+        raise RuntimeError(f"o build {key} veio sem as camadas {', '.join(missing)} do esquema")
+    date = str(metadata.get(OSM_DATE) or "")
+    try:
+        replicated = schedule.parse_utc(date)
+    except ValueError as e:
+        raise RuntimeError(f"o build {key} não diz a data dos dados do OpenStreetMap ({OSM_DATE}: {date!r})") from e
+    age = _age(f"a data dos dados do OpenStreetMap no build {key}", replicated, now)
+    if age > timedelta(days=config.MAX_OSM_AGE_DAYS):
+        raise RuntimeError(f"os dados do OpenStreetMap no build {key} são de {date[:10]} (há {age.days} dias, o limite "
+                           f"é {config.MAX_OSM_AGE_DAYS}), embora o build tenha subido em {str(build['uploaded'])[:10]}")
+    return date
 
 
 def already_published(build: Dict[str, object], published: Optional[dict]) -> bool:

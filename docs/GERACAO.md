@@ -19,7 +19,11 @@ bytes necessárias.
    - se o build tem mais de 4 dias (`MAX_BUILD_AGE_DAYS`), a geração **falha**: "o build mais novo da Protomaps é de
      AAAA-MM-DD; a Protomaps parou?". O job fica vermelho e a issue "Geração falhando" avisa;
    - se o catálogo publicado já é feito deste build (mesmo `build_id` ou mesmo `b3sum`), a geração diz "nada novo",
-     termina com sucesso, sem baixar nada, e o workflow pula a publicação. Geração parcial (`--states`) não pula.
+     termina com sucesso, sem baixar nada, e o workflow pula a publicação. Geração parcial (`--states`) não pula;
+   - se há o que gerar, os metadados do próprio build são lidos pela internet (só o começo do arquivo): a versão tem de
+     ser a do índice, as nove camadas do esquema têm de estar lá, e os dados do OpenStreetMap têm de ter no máximo 5
+     dias (`MAX_OSM_AGE_DAYS`). O índice só sabe quando o arquivo **subiu**: um build refeito hoje com o planeta do mês
+     passado passaria pela conferência de cima. Data no futuro, no índice ou nos metadados, também falha.
 2. **Ler a malha das UFs** do IBGE, a cópia versionada em `gerador/ibge_malha_uf.json`, e conferir as 27 unidades e o
    sha256 do `config.py`. Nada é baixado do IBGE, como no Andorinha: a API deixou de responder ao Actions em
    2026-11-04.
@@ -137,7 +141,7 @@ passada por cima é a de queda, com `--accept-drop`, e isso fica escrito no log.
 | Divisa | Para cada par de UFs vizinhas (51 pares no país), o tile sobre um ponto da divisa, nos zooms 15 e 12, existe nos dois pacotes e é idêntico byte a byte |
 | Tamanho | Nenhum arquivo chega a 1,9 GB (o limite de um arquivo de release é 2 GiB) |
 | Queda | Nenhum pacote, completo ou leve, perde mais de 5% dos tiles ou dos bytes em relação ao catálogo publicado (um build truncado ou uma malha errada passariam despercebidos sem isso). Na primeira geração não há com o que comparar, e o log diz |
-| Versão | Os metadados de cada pacote trazem a versão do esquema do build desta geração, e a versão maior é a 4 |
+| Versão | Os metadados de cada pacote trazem a versão do esquema e a data dos dados do OpenStreetMap do build desta geração, e a versão maior é a 4 |
 | Completude | Cada UF pedida, o leve de cada uma, a base e os recursos existem no disco, do tamanho anotado. Uma geração de só algumas UFs passa nas travas, mas é marcada como parcial e não é publicável |
 | Recursos | O pacote de recursos abre; tem as 256 faixas das três fontes, as 20 folhas de ícones, as licenças e o `LEIAME.md`; cada folha tem os ícones que o estilo de referência pede, e nenhum ícone do índice fica fora da imagem |
 

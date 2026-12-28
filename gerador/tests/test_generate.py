@@ -9,11 +9,13 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import generate  # noqa: E402
-from carcara import (catalog, config, extraction, packs, pmtiles_tool, regions, resources, run_record,  # noqa: E402
-                     sources, validation)
+from carcara import (catalog, config, packs, pmtiles_tool, regions, resources, run_record, sources,  # noqa: E402
+                     validation)
 
 BUILD = {"key": "20261001.pmtiles", "url": "https://exemplo.invalid/20261001.pmtiles", "size": 1,
          "b3sum": "2b7e7669" + "0" * 56, "uploaded": "2026-10-01T08:53:09.033Z", "version": "4.15.2"}
+# O build como as etapas seguintes o recebem: com a data dos dados, lida do próprio arquivo.
+CHECKED_BUILD = dict(BUILD, osm_timestamp="2026-10-01T04:00:00Z")
 
 
 # O relógio dos testes de geração: um dia depois do build de BUILD.
@@ -67,6 +69,7 @@ class RunTest(unittest.TestCase):
             (sources, "ibge_mesh", self.data / "malha.json"),
             (regions, "write_regions", {"DF": Path("DF.geojson"), "brasil": Path("brasil.geojson")}),
             (sources, "latest_build", BUILD),
+            (sources, "check_build_contents", "2026-10-01T04:00:00Z"),
             (packs, "generate", {"DF": {"bytes": 10, "transfer_bytes": 11, "light": {"bytes": 3}},
                                  "base": {"file": "carcara-base.pmtiles", "bytes": 5, "transfer_bytes": 6,
                                           "light": None}}),
@@ -74,7 +77,6 @@ class RunTest(unittest.TestCase):
                                   "path": self.data / "dist" / "carcara-recursos.tar.gz"}),
             (regions, "state_polygons", {"DF": "polígono"}),
             (validation, "validate", []),
-            (extraction, "metadata", {"planetiler:osm:osmosisreplicationtime": "2026-10-01T04:00:00Z"}),
             (catalog, "build_catalog", {"schema": 1, "build_id": "2026-10-01-2b7e7669"}),
         ]:
             mock.patch.object(target, attribute, side_effect=step(f"{target.__name__.split('.')[-1]}.{attribute}",
@@ -99,8 +101,8 @@ class RunTest(unittest.TestCase):
         self.run_generation()
         self.assertEqual("pmtiles_tool.require", self.order[0])
         self.assertEqual(["pmtiles_tool.require", "sources.ibge_mesh", "regions.write_regions", "sources.latest_build",
-                          "packs.generate", "resources.build", "regions.state_polygons", "validation.validate",
-                          "extraction.metadata", "catalog.build_catalog"], self.order)
+                          "sources.check_build_contents", "packs.generate", "resources.build", "regions.state_polygons",
+                          "validation.validate", "catalog.build_catalog"], self.order)
 
     def test_summary_says_what_was_made(self):
         summary = self.run_generation()
@@ -110,7 +112,7 @@ class RunTest(unittest.TestCase):
     def test_packs_are_asked_for_the_chosen_states_with_the_chosen_build(self):
         self.run_generation(states=("DF",))
         args, kwargs = packs.generate.call_args
-        self.assertEqual(BUILD, args[0])
+        self.assertEqual(CHECKED_BUILD, args[0])
         self.assertEqual(["DF"], args[2])
         self.assertEqual(self.data / "dist", args[3])
         self.assertTrue(kwargs["light"])
@@ -127,7 +129,6 @@ class RunTest(unittest.TestCase):
         written = json.loads((self.data / "dist" / "catalogo.json").read_text(encoding="utf-8"))
         self.assertEqual("2026-10-01-2b7e7669", written["build_id"])
         self.assertEqual("2026-10-01T04:00:00Z", catalog.build_catalog.call_args.kwargs["osm_timestamp"])
-        self.assertEqual(self.data / "dist" / "carcara-base.pmtiles", extraction.metadata.call_args.args[0])
 
     def test_no_catalog_when_the_validation_bars(self):
         validation.validate.side_effect = None
@@ -141,7 +142,7 @@ class RunTest(unittest.TestCase):
         kwargs = validation.validate.call_args.kwargs
         self.assertEqual(self.data / "dist", kwargs["dist"])
         self.assertEqual(["DF"], kwargs["states"])
-        self.assertEqual(BUILD, kwargs["build"])
+        self.assertEqual(CHECKED_BUILD, kwargs["build"])
         self.assertEqual({"DF": "polígono"}, kwargs["polygons"])
         self.assertTrue(kwargs["light"])
         self.assertTrue(kwargs["accept_drop"])
@@ -229,6 +230,16 @@ class RunTest(unittest.TestCase):
         self.assertIn("2026-10-01", message)
         self.assertIn("a Protomaps parou?", message)
         packs.generate.assert_not_called()
+
+    def test_build_with_old_data_stops_before_downloading(self):
+        sources.check_build_contents.side_effect = RuntimeError("dados do OpenStreetMap de 2026-09-01")
+        with self.assertRaises(RuntimeError):
+            self.run_generation()
+        packs.generate.assert_not_called()
+
+    def test_the_build_is_read_with_the_clock_of_the_generation(self):
+        self.run_generation()
+        self.assertEqual((BUILD, NOW), sources.check_build_contents.call_args.args)
 
     def test_age_is_checked_before_the_published_build_is_compared(self):
         # Protomaps parada e catálogo igual ao build velho: tem de ficar vermelho, não "nada novo".

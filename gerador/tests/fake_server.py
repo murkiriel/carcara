@@ -52,10 +52,11 @@ class FakeServer:
                     self.end_headers()
                     self.wfile.write(body)
                     return
-                start = 0
+                start, end = 0, len(data)
                 range_header = self.headers.get("Range")
                 if range_header and self.path not in server.no_range:
-                    start = int(range_header.split("=")[1].split("-")[0])
+                    first, last = range_header.split("=")[1].split("-")
+                    start, end = int(first), min(int(last) + 1, len(data)) if last else len(data)
                     if start >= len(data):
                         self.send_response(416)
                         self.send_header("Content-Range", f"bytes */{len(data)}")
@@ -63,10 +64,10 @@ class FakeServer:
                         self.end_headers()
                         return
                     self.send_response(206)
-                    self.send_header("Content-Range", f"bytes {start}-{len(data) - 1}/{len(data)}")
+                    self.send_header("Content-Range", f"bytes {start}-{end - 1}/{len(data)}")
                 else:
                     self.send_response(200)
-                body = data[start:]
+                body = data[start:end]
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 cuts = server.cut_after.get(self.path)

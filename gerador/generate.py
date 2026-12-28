@@ -16,7 +16,8 @@ escreve o catálogo.
 Antes de baixar qualquer coisa, a etapa prepare confere o build escolhido: com mais de config.MAX_BUILD_AGE_DAYS dias,
 a geração falha ("a Protomaps parou?"); se o catálogo publicado já é deste build, não há o que gerar, e o comando
 termina com sucesso e sem escrever o catálogo. No GitHub Actions, grava nada_novo=true em $GITHUB_OUTPUT, para o
-workflow pular a publicação. Geração parcial (--states) nunca pula: é para desenvolver.
+workflow pular a publicação. Geração parcial (--states) nunca pula: é para desenvolver. Havendo o que gerar, lê do
+próprio build a data dos dados do OpenStreetMap, a versão e as camadas, e falha se algo não bate.
 """
 from __future__ import annotations
 
@@ -36,8 +37,8 @@ sys.path.insert(0, str(HERE))
 if (HERE / ".pylib").exists():
     sys.path.insert(0, str(HERE / ".pylib"))
 
-from carcara import (catalog, config, extraction, packs, pmtiles_tool, regions, resources, run_record,  # noqa: E402
-                     sources, validation)
+from carcara import (catalog, config, packs, pmtiles_tool, regions, resources, run_record, sources,  # noqa: E402
+                     validation)
 
 CATALOG = "catalogo.json"
 
@@ -118,6 +119,9 @@ def run(states: List[str], recorder: run_record.RunRecorder, light: bool, accept
         # Sem isto, o domingo sem build novo baixaria 4,9 GB, geraria tudo e só no fim a publicação recusaria
         # (a release já existe), com o job vermelho e a issue aberta à toa.
         nothing_new = not partial and sources.already_published(build, published)
+        if not nothing_new:
+            build = dict(build, osm_timestamp=sources.check_build_contents(build, now))
+            print(f"[gerar] dados do OpenStreetMap de {build['osm_timestamp']}")
     recorder.note("build_id", build_id)
     recorder.note("build", build)
     if nothing_new:
@@ -143,10 +147,7 @@ def run(states: List[str], recorder: run_record.RunRecorder, light: bool, accept
         if problems:
             raise ValidationFailed(problems)
     with recorder.stage("catalog"):
-        # A data dos dados do OpenStreetMap vem dos metadados que os pacotes herdam do build.
-        metadata = extraction.metadata(config.DIST / str(generated[packs.BASE]["file"]))
-        osm_timestamp = str(metadata.get("planetiler:osm:osmosisreplicationtime") or "")
-        catalog.save(catalog.build_catalog(build, generated, pack, polygons, osm_timestamp=osm_timestamp),
+        catalog.save(catalog.build_catalog(build, generated, pack, polygons, osm_timestamp=build["osm_timestamp"]),
                      config.DIST / CATALOG)
 
     plural = "estado" if len(states) == 1 else "estados"

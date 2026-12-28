@@ -10,7 +10,8 @@ Cada trava devolve a lista dos problemas que achou, em frases. Uma geração só
 - divisa: o tile sobre a divisa de cada par de UFs vizinhas é o mesmo, byte a byte, nos dois pacotes;
 - tamanho: nenhum arquivo chega ao limite de um arquivo de release;
 - queda: nenhum pacote perdeu mais que a tolerância de tiles ou de bytes em relação ao catálogo publicado;
-- versão: os metadados de cada pacote trazem a versão do esquema do build desta geração;
+- versão: os metadados de cada pacote trazem a versão do esquema e a data dos dados do OpenStreetMap do build desta
+  geração;
 - completude: cada UF pedida, a base e os recursos existem no disco, do tamanho anotado;
 - recursos: o pacote de recursos tem toda fonte e todo ícone que os estilos de referência do esquema pedem, e os
   estilos prontos de `styles/` são JSON válido e só pedem camadas do esquema, fontes e ícones que o pacote tem.
@@ -23,7 +24,7 @@ import tarfile
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
-from . import config, extraction, mvt, packs, resources, styles
+from . import config, extraction, mvt, packs, resources, sources, styles
 
 # Centro das capitais (nome, lat, lon). Um teste confere que cada ponto cai na UF pela malha do IBGE.
 CAPITALS: Dict[str, Tuple[str, float, float]] = {
@@ -252,19 +253,23 @@ def check_drop(generated: Dict[str, dict], published: Optional[dict], accept_dro
 
 def check_version(dist: Path, generated: Dict[str, dict], build: dict) -> List[str]:
     problems = []
-    expected = str(build["version"])
+    expected, expected_date = str(build["version"]), str(build["osm_timestamp"])
     for _, path, _ in _existing_files(dist, generated):
         try:
-            version = str(extraction.metadata(path).get("version"))
+            metadata = extraction.metadata(path)
         except RuntimeError as e:
             problems.append(f"trava versão: {path.name}: {str(e).splitlines()[0]}")
             continue
+        version, date = str(metadata.get("version")), str(metadata.get(sources.OSM_DATE))
         if version.split(".")[0] != str(config.TILESET_MAJOR_VERSION):
             problems.append(f"trava versão: {path.name} é do esquema {version}; o gerador só aceita a versão maior "
                             f"{config.TILESET_MAJOR_VERSION}")
         elif version != expected:
             problems.append(f"trava versão: {path.name} é do esquema {version}, e o build desta geração é o "
                             f"{expected}: arquivo de outra geração")
+        elif date != expected_date:
+            problems.append(f"trava versão: {path.name} tem dados do OpenStreetMap de {date}, e o build desta geração, "
+                            f"de {expected_date}: arquivo de outra geração")
     return problems
 
 

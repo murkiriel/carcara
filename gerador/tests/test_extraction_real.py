@@ -13,8 +13,9 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import archive, config, extraction, pmtiles_tool, regions  # noqa: E402
+from carcara import archive, config, extraction, pmtiles_tool, regions, sources  # noqa: E402
 from tests import mvt_builder, pmtiles_builder  # noqa: E402
+from tests.fake_server import FakeServer  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "bairro.pmtiles"
 
@@ -60,6 +61,20 @@ class RealToolTest(unittest.TestCase):
         self.assertRegex(metadata["version"], r"^4\.\d+\.\d+$")
         self.assertRegex(metadata["planetiler:osm:osmosisreplicationtime"], r"^\d{4}-\d{2}-\d{2}T")
         self.assertIn("roads", [layer["id"] for layer in metadata["vector_layers"]])
+
+    def test_metadata_of_a_remote_file_costs_only_the_start_of_it(self):
+        """É assim que a geração lê a data dos dados do build, antes de recortar: pelo endereço, sem nenhum tile."""
+        with FakeServer() as server:
+            server.files["/20261001.pmtiles"] = FIXTURE.read_bytes()
+            remote = extraction.metadata(server.url("/20261001.pmtiles"))
+            self.assertTrue(server.requests and all(asked for _, asked in server.requests), server.requests)
+        self.assertEqual(extraction.metadata(FIXTURE), remote)
+        self.assertRegex(remote[sources.OSM_DATE], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+
+    def test_metadata_of_a_missing_remote_file_is_an_error_with_its_name(self):
+        with FakeServer() as server, self.assertRaises(RuntimeError) as ctx:
+            extraction.metadata(server.url("/20261001.pmtiles"))
+        self.assertIn("20261001.pmtiles", str(ctx.exception))
 
     def test_the_whole_credit_is_written_and_nothing_else_changes(self):
         # Decisão do dono em 2026-10-05: o crédito do ESA WorldCover (CC BY 4.0) também dentro de cada arquivo, no

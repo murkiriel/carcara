@@ -116,7 +116,7 @@ source             de onde os tiles vieram
   timestamp        data do build ou do extrato
   url              endereço do build ou do extrato
   checksum         b3sum do build (A) ou md5 do extrato (B)
-  osm_timestamp    data dos dados do OpenStreetMap que o build usou (lida dos metadados dos pacotes)
+  osm_timestamp    data dos dados do OpenStreetMap que o build usou (lida dos metadados dele)
 tile_format        "mvt"
 tile_compression   "gzip"
 release_url        onde baixar os arquivos desta geração

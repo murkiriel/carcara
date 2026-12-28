@@ -20,11 +20,19 @@ BUILD_BASE_URL = "https://build.protomaps.com/"
 # Versão maior do esquema de camadas (basemap da Protomaps) que os pacotes seguem. Um build de outra versão maior é
 # recusado: estilos escritos para a 4 podem não desenhar nada de um tile da 5.
 TILESET_MAJOR_VERSION = 4
+# As camadas do esquema protomaps-basemap 4.x (`vector_layers` dos metadados, versão 4.15.2). Um build sem uma delas é
+# recusado, e os estilos prontos só podem pedir estas.
+SCHEMA_LAYERS = ("earth", "landcover", "landuse", "water", "buildings", "boundaries", "roads", "places", "pois")
 
 # Idade máxima do build mais novo do índice, em dias. Os builds chegam a pular um ou dois dias, mas, com mais que
 # isto, a Protomaps provavelmente parou: publicar seria entregar dados velhos com a data de hoje. A geração falha, de
 # propósito, para o job ficar vermelho e a issue "Geração falhando" avisar.
 MAX_BUILD_AGE_DAYS = 4
+
+# E a dos dados do OpenStreetMap dentro dele, em dias. A data do índice é a da subida do arquivo: um build refeito hoje
+# com o planeta do mês passado passaria pela trava de cima. Os dados são sempre umas 5 horas mais velhos que o build
+# (de 4,9 a 5,2 nas 11 gerações de outubro a dezembro de 2026), daí o dia a mais.
+MAX_OSM_AGE_DAYS = MAX_BUILD_AGE_DAYS + 1
 
 # A versão da especificação PMTiles dos arquivos (o byte 7 do cabeçalho, depois de "PMTiles"): a 3, a que o `pmtiles`
 # fixado abaixo escreve. Vai para o contrato de catálogo (docs/CATALOGO.md).

@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import config, net, sources  # noqa: E402
+from carcara import config, extraction, net, sources  # noqa: E402
 from carcara.util import file_hash  # noqa: E402
 from tests.fake_server import FakeServer  # noqa: E402
 
@@ -50,9 +50,93 @@ class BuildAgeTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.check(datetime(2026, 10, 2, tzinfo=timezone.utc), dict(BUILD, uploaded="ontem"))
 
+    def test_build_from_the_future_fails(self):
+        """Uma data adiantada no índice viraria o build mais novo até ela chegar, e, publicada, barraria as gerações
+        seguintes como mais antigas que ela."""
+        with self.assertRaises(RuntimeError) as ctx:
+            self.check(datetime(2026, 9, 30, 9, 0, tzinfo=timezone.utc))
+        self.assertIn("futuro", str(ctx.exception))
+
+    def test_a_clock_a_little_behind_is_not_the_future(self):
+        self.check(datetime(2026, 10, 1, 8, 30, tzinfo=timezone.utc))
+
     def test_without_the_injected_clock_the_real_one_is_used(self):
         with self.assertRaises(RuntimeError):  # 2026-10-01 já é velho para o relógio de verdade
             sources.check_build_age(BUILD)
+
+
+def build_metadata(**fields):
+    """O que interessa dos metadados de um build de verdade."""
+    metadata = {"version": "4.15.2", "planetiler:osm:osmosisreplicationtime": "2026-10-01T04:00:00Z",
+                "vector_layers": [{"id": layer, "minzoom": 0, "maxzoom": 15} for layer in config.SCHEMA_LAYERS]}
+    metadata.update(fields)
+    return {key: value for key, value in metadata.items() if value is not None}
+
+
+class BuildContentsTest(unittest.TestCase):
+    """sources.check_build_contents: o que o arquivo do build diz dele, antes de baixar os 5 GB. O índice só traz a data
+    em que o arquivo subiu."""
+
+    now = datetime(2026, 10, 2, 9, 0, tzinfo=timezone.utc)
+
+    def setUp(self):
+        self.metadata = mock.patch.object(extraction, "metadata", return_value=build_metadata()).start()
+        mock.patch.object(sources, "RETRY_DELAY", 0).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def check(self, **fields):
+        if fields:
+            self.metadata.return_value = build_metadata(**fields)
+        return sources.check_build_contents(BUILD, self.now)
+
+    def assertRefused(self, *fragments, **fields):
+        with self.assertRaises(RuntimeError) as ctx:
+            self.check(**fields)
+        for fragment in fragments:
+            self.assertIn(fragment, str(ctx.exception))
+
+    def test_gives_the_date_of_the_data(self):
+        self.assertEqual("2026-10-01T04:00:00Z", self.check())
+        self.metadata.assert_called_once_with(BUILD["url"])
+
+    def test_fresh_build_with_old_data_is_refused(self):
+        """O build subiu ontem, mas com o planeta de um mês atrás: seria "dados velhos com a data de hoje"."""
+        self.assertRefused("2026-09-01", "OpenStreetMap",
+                           **{"planetiler:osm:osmosisreplicationtime": "2026-09-01T04:00:00Z"})
+
+    def test_data_as_old_as_the_oldest_accepted_build_passes(self):
+        # Um build no limite de 4 dias traz dados de umas 5 horas antes dele.
+        self.assertEqual(config.MAX_BUILD_AGE_DAYS + 1, config.MAX_OSM_AGE_DAYS)
+        self.assertEqual("2026-09-28T04:00:00Z",
+                         self.check(**{"planetiler:osm:osmosisreplicationtime": "2026-09-28T04:00:00Z"}))
+
+    def test_without_the_date_of_the_data_it_is_refused(self):
+        # A release, o README e o contrato publicariam a data em branco.
+        for value in (None, "", "ontem", "2026-10-01"):
+            self.assertRefused("data", **{"planetiler:osm:osmosisreplicationtime": value})
+
+    def test_data_from_the_future_is_refused(self):
+        self.assertRefused("futuro", **{"planetiler:osm:osmosisreplicationtime": "2026-10-09T04:00:00Z"})
+
+    def test_version_other_than_the_one_in_the_index_is_refused(self):
+        self.assertRefused("4.15.2", "4.14.0", version="4.14.0")
+
+    def test_build_without_a_layer_of_the_schema_is_refused(self):
+        layers = [layer for layer in build_metadata()["vector_layers"] if layer["id"] not in ("pois", "water")]
+        self.assertRefused("pois", "water", vector_layers=layers)
+        self.assertRefused("roads", vector_layers=None)
+
+    def test_a_new_layer_is_not_a_problem(self):
+        self.check(vector_layers=[*build_metadata()["vector_layers"], {"id": "transit"}])
+
+    def test_network_failure_is_tried_again(self):
+        self.metadata.side_effect = [RuntimeError("EOF"), build_metadata()]
+        self.assertEqual("2026-10-01T04:00:00Z", self.check())
+
+    def test_three_network_failures_stop(self):
+        self.metadata.side_effect = RuntimeError("EOF")
+        self.assertRefused("EOF")
+        self.assertEqual(3, self.metadata.call_count)
 
 
 class PublishedBuildTest(unittest.TestCase):

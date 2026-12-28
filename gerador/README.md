@@ -69,8 +69,8 @@ python generate.py --accept-drop       # passa por cima da trava de queda
 
 Antes de baixar, a geração confere o build escolhido. Se o catálogo publicado na raiz já é feito dele, escreve "nada
 novo", termina com sucesso e não gera nada (nem o catálogo); com um build de mais de 4 dias, falha ("a Protomaps
-parou?"). Geração de algumas UFs (`--states`) não pula pelo build já publicado. Um recorte do build que falha é
-tentado mais uma vez.
+parou?"), assim como com um build de dados do OpenStreetMap com mais de 5 dias ou sem uma camada do esquema. Geração de
+algumas UFs (`--states`) não pula pelo build já publicado. Um recorte do build que falha é tentado mais uma vez.
 
 Os arquivos saem em `data/dist/`: `carcara-<UF>.pmtiles` (zoom 0 a 15), `carcara-<UF>-leve.pmtiles` (zoom 0 a 13,
 recortado do completo, sem baixar nada a mais), `carcara-base.pmtiles` (o país, zoom 0 a 9) e
@@ -168,7 +168,7 @@ quantos bytes cada recorte teria. O resultado vai para `data/medicoes/tamanhos_<
 |---|---|
 | `carcara/config.py` | Tudo o que muda o resultado: endereços, zooms, margem, versão da ferramenta, intervalo, gerações mantidas |
 | `carcara/net.py` | Download com retomada e novas tentativas |
-| `carcara/sources.py` | O build mais recente do índice da Protomaps e a malha das UFs do IBGE (a cópia versionada), os dois conferidos |
+| `carcara/sources.py` | O build mais recente do índice da Protomaps (idade, versão, camadas e data dos dados) e a malha das UFs do IBGE (a cópia versionada), os dois conferidos |
 | `ibge_malha_uf.json` | A malha das UFs do IBGE, versionada; o sha256 fica no `config.py`, e trocá-la é decisão consciente |
 | `carcara/regions.py` | O polígono de cada UF com a margem e o do Brasil, gravados como GeoJSON |
 | `generate.py` | Ponto de entrada da geração |

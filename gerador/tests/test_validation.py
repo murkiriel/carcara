@@ -7,13 +7,14 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import config, extraction, mvt, packs, regions, resources, styles, validation  # noqa: E402
+from carcara import config, extraction, mvt, packs, regions, resources, sources, styles, validation  # noqa: E402
 from tests import mvt_builder  # noqa: E402
 
 from shapely.geometry import Point, box  # noqa: E402
 
 BUILD = {"key": "20261001.pmtiles", "url": "https://exemplo.invalid/20261001.pmtiles", "size": 1,
-         "b3sum": "2b7e7669" + "0" * 56, "uploaded": "2026-10-01T08:53:09.033Z", "version": "4.15.2"}
+         "b3sum": "2b7e7669" + "0" * 56, "uploaded": "2026-10-01T08:53:09.033Z", "version": "4.15.2",
+         "osm_timestamp": "2026-10-01T04:00:00Z"}
 
 DF = box(-48.29, -16.05, -47.31, -15.50)
 GO = box(-53.25, -19.50, -45.91, -12.40).difference(DF)   # Goiás em volta do Distrito Federal
@@ -62,6 +63,7 @@ class WorldTest(unittest.TestCase):
         self.tiles = {}       # {(arquivo, z, x, y): bytes} que fogem do tile bom padrão; None = tile ausente
         self.headers = {}     # {arquivo: campos do cabeçalho trocados}
         self.versions = {}    # {arquivo: versão nos metadados}
+        self.dates = {}       # {arquivo: data dos dados do OpenStreetMap nos metadados}
         self.broken = set()   # arquivos que o verify recusa
         self.log = []
         self.generated = {state: self.pack(packs.state_file(state), packs.light_file(state)) for state in self.states}
@@ -84,7 +86,8 @@ class WorldTest(unittest.TestCase):
 
         for target, attribute, fake in [
             (extraction, "verify", verify), (extraction, "header", header),
-            (extraction, "metadata", lambda path: {"version": self.versions.get(path.name, "4.15.2")}),
+            (extraction, "metadata", lambda path: {"version": self.versions.get(path.name, "4.15.2"),
+                                                   sources.OSM_DATE: self.dates.get(path.name, "2026-10-01T04:00:00Z")}),
             (extraction, "read_tile", lambda path, z, x, y: self.tiles.get((path.name, z, x, y), GOOD_TILE)),
         ]:
             mock.patch.object(target, attribute, side_effect=fake).start()
@@ -303,6 +306,12 @@ class VersionTest(WorldTest):
         # Mesma versão maior, mas não é a do build desta geração: arquivo de outra geração no meio.
         self.versions["carcara-DF-leve.pmtiles"] = "4.14.0"
         self.assertOneProblem(self.problems(), "versão", "carcara-DF-leve.pmtiles", "4.14.0")
+
+    def test_pack_with_data_of_another_day_is_refused(self):
+        """Mesma versão, dados de outro dia: um build trocado no meio da geração, ou um arquivo que sobrou. A data
+        publicada seria a de um pacote só."""
+        self.dates["carcara-GO.pmtiles"] = "2026-09-28T04:00:00Z"
+        self.assertOneProblem(self.problems(), "versão", "carcara-GO.pmtiles", "2026-09-28", "2026-10-01")
 
 
 class CompletenessTest(WorldTest):
