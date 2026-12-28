@@ -77,7 +77,8 @@ recortado do completo, sem baixar nada a mais), `carcara-base.pmtiles` (o país,
 `carcara-recursos.tar.gz`. Cada arquivo é conferido com `pmtiles verify` e pelo cabeçalho.
 
 - `pacotes.json` anota cada pacote assim que ele fica pronto. Se a geração cair no meio, rodar de novo **continua
-  de onde parou**, desde que o build seja o mesmo. Com um build mais novo, tudo começa de novo.
+  de onde parou**, desde que o build e a receita (malha, margem, zooms, crédito e versão do `pmtiles`) sejam os mesmos.
+  Com um build mais novo ou outra receita, tudo começa de novo.
 - `geracao.json` guarda o tempo de cada etapa, o pico de disco e os bytes baixados.
 - `GERACAO_EM_ANDAMENTO` existe enquanto a geração roda. Se ficou lá, a geração caiu.
 

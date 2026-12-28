@@ -159,6 +159,32 @@ class GenerateTest(unittest.TestCase):
                          sorted(p.name for p in self.dist.glob("*.pmtiles")))
         self.assertEqual(["DF", "base"], sorted(result))
 
+    def test_another_recipe_for_the_same_build_starts_over(self):
+        """Com outra margem, outro zoom ou outro crédito, o pacote que está no disco não é o que a geração faria: seria
+        publicado o de antes, com o catálogo de agora."""
+        for name, value in (("STATE_MARGIN_DEG", 0.1), ("MAX_ZOOM", 14), ("EMBEDDED_ATTRIBUTION", "outro crédito"),
+                            ("IBGE_MESH_COPY_SHA256", "0" * 64), ("PMTILES_VERSION", "1.32.0")):
+            with self.subTest(name):
+                self.generate(states=("DF",))
+                self.calls.clear()
+                extraction.header.side_effect = lambda path: header(
+                    13 if "-leve" in path.name else 9 if "base" in path.name else config.MAX_ZOOM)
+                with mock.patch.object(config, name, value):
+                    self.generate(states=("DF",))
+                self.assertEqual(["carcara-DF-leve.pmtiles", "carcara-DF.pmtiles", "carcara-base.pmtiles"],
+                                 sorted(c["dest"] for c in self.calls))
+
+    def test_a_manifest_without_the_recipe_is_not_trusted(self):
+        # O que as versões anteriores a 2026-12-28 gravavam: não diz como os pacotes foram feitos.
+        self.generate(states=("DF",))
+        path = self.dist / "pacotes.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        del manifest["recipe"]
+        path.write_text(json.dumps(manifest), encoding="utf-8")
+        self.calls.clear()
+        self.generate(states=("DF",))
+        self.assertEqual(3, len(self.calls))
+
     def test_failure_keeps_what_was_already_done(self):
         original = extraction.extract.side_effect
 

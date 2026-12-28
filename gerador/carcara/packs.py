@@ -5,8 +5,8 @@
 - A base é recortada do build pelo polígono do Brasil, até o zoom 9.
 
 O que já foi feito fica anotado em `pacotes.json`, um pacote por vez: se a geração cair no meio, a execução seguinte
-do mesmo build continua de onde parou. Com outro build, tudo começa de novo, e nada da geração anterior fica
-misturado com a nova.
+do mesmo build continua de onde parou. Com outro build, ou outra receita (`_recipe`), tudo começa de novo, e nada da
+geração anterior fica misturado com a nova.
 """
 from __future__ import annotations
 
@@ -61,12 +61,20 @@ def _reusable(dist: Path, pack: Optional[Dict[str, Any]]) -> bool:
     return path.is_file() and path.stat().st_size == pack["bytes"]
 
 
+def _recipe(build: Dict[str, object]) -> Dict[str, object]:
+    """O que decide os bytes de um pacote. Um que já está no disco só serve se saiu da mesma receita."""
+    return {"build": build["key"], "b3sum": build["b3sum"], "mesh_sha256": config.IBGE_MESH_COPY_SHA256,
+            "margin": config.STATE_MARGIN_DEG, "maxzoom": config.MAX_ZOOM, "light_maxzoom": config.LIGHT_MAX_ZOOM,
+            "base_maxzoom": config.BASE_MAX_ZOOM, "attribution": config.EMBEDDED_ATTRIBUTION,
+            "pmtiles": config.PMTILES_VERSION}
+
+
 def _load_manifest(dist: Path, build: Dict[str, object]) -> Dict[str, Dict[str, Any]]:
-    """Os pacotes já feitos deste build. Se o que há no disco é de outro build, apaga tudo e começa de novo."""
+    """Os pacotes já feitos com esta receita. Se o que há no disco é de outra, apaga tudo e começa de novo."""
     path = dist / MANIFEST
     try:
         manifest = json.loads(path.read_text(encoding="utf-8"))
-        if manifest["build"]["key"] == build["key"] and manifest["build"]["b3sum"] == build["b3sum"]:
+        if manifest["recipe"] == _recipe(build):
             return dict(manifest["packs"])
     except (OSError, ValueError, KeyError, TypeError):
         pass
@@ -76,7 +84,7 @@ def _load_manifest(dist: Path, build: Dict[str, object]) -> Dict[str, Dict[str, 
 
 
 def _save_manifest(dist: Path, build: Dict[str, object], done: Dict[str, Dict[str, Any]]) -> None:
-    text = json.dumps({"build": build, "packs": done}, ensure_ascii=False, indent=2) + "\n"
+    text = json.dumps({"build": build, "recipe": _recipe(build), "packs": done}, ensure_ascii=False, indent=2) + "\n"
     (dist / MANIFEST).write_text(text, encoding="utf-8")
 
 
