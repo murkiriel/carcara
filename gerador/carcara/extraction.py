@@ -16,7 +16,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from . import config
 
@@ -33,8 +33,8 @@ _CLUSTERED = re.compile(r"^clustered: (true|false)\s*$", re.MULTILINE)
 
 
 class ExtractError(RuntimeError):
-    """O `pmtiles extract` terminou com erro (código diferente de zero). Com origem remota, o motivo mais comum é a
-    rede; quem recorta do build tenta de novo (packs._cut)."""
+    """O `pmtiles extract` terminou com erro (código diferente de zero) ou passou do tempo. Com origem remota, o motivo
+    mais comum é a rede; quem recorta do build tenta de novo (packs._cut)."""
 
 
 @dataclass(frozen=True)
@@ -93,18 +93,23 @@ def format_size(size: int, resolution: int) -> str:
 def dry_run(source: str, region: Path, maxzoom: int) -> Estimate:
     """Simula o recorte de `region` (GeoJSON) em `source` (arquivo ou endereço) até `maxzoom`. Não baixa tiles."""
     # O nome de saída é obrigatório na linha de comando, mas a simulação não grava nada.
-    command = [config.PMTILES, "extract", source, "simulacao.pmtiles", f"--region={region}",
-               f"--maxzoom={maxzoom}", f"--download-threads={config.DOWNLOAD_THREADS}", "--dry-run"]
-    done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          encoding="utf-8", errors="replace")
+    done = _run(["extract", source, "simulacao.pmtiles", f"--region={region}", f"--maxzoom={maxzoom}",
+                 f"--download-threads={config.DOWNLOAD_THREADS}", "--dry-run"])
     if done.returncode != 0:
         raise RuntimeError(f"pmtiles extract falhou (código {done.returncode}):\n{done.stdout}")
     return parse_dry_run(done.stdout)
 
 
-def _run(arguments: list) -> subprocess.CompletedProcess:
-    return subprocess.run([config.PMTILES, *arguments], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                          encoding="utf-8", errors="replace")
+def _run(arguments: list, timeout: Optional[float] = None, **options: Any) -> subprocess.CompletedProcess:
+    """Roda a ferramenta com um limite de tempo (config.TOOL_TIMEOUT, se não se disser outro). A saída é texto, com o
+    erro junto, a não ser que `options` diga outra coisa."""
+    limit = config.TOOL_TIMEOUT if timeout is None else timeout
+    settings: Dict[str, Any] = {"stdout": subprocess.PIPE, "stderr": subprocess.STDOUT, "text": True,
+                                "encoding": "utf-8", "errors": "replace", **options}
+    try:
+        return subprocess.run([config.PMTILES, *arguments], timeout=limit, **settings)
+    except subprocess.TimeoutExpired as e:
+        raise ExtractError(f"o pmtiles {arguments[0]} passou de {limit / 60:.3g} minutos sem terminar") from e
 
 
 def extract(source: str, dest: Path, maxzoom: int, region: Optional[Path] = None) -> Estimate:
@@ -119,7 +124,7 @@ def extract(source: str, dest: Path, maxzoom: int, region: Optional[Path] = None
     if region is not None:
         arguments.append(f"--region={region}")
     try:
-        done = _run(arguments)
+        done = _run(arguments, config.CUT_TIMEOUT)
         if done.returncode != 0:
             raise ExtractError(f"pmtiles extract falhou (código {done.returncode}):\n{_last_lines(done.stdout)}")
         if not partial.exists():
@@ -181,8 +186,7 @@ def header(path: Path) -> Header:
 
 def metadata(path: Path) -> Dict[str, object]:
     """Os metadados que o arquivo carrega: versão do esquema, crédito, data dos dados, lista de camadas."""
-    done = subprocess.run([config.PMTILES, "show", str(path), "--metadata"], stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace")
+    done = _run(["show", str(path), "--metadata"], stderr=subprocess.PIPE)
     try:
         if done.returncode != 0:
             raise ValueError(done.stderr)
@@ -208,8 +212,8 @@ def set_attribution(path: Path, text: str) -> None:
 
 def read_tile(path: Path, z: int, x: int, y: int) -> Optional[bytes]:
     """Os bytes de um tile como estão no arquivo (compactados), ou None se o arquivo não tem esse tile."""
-    done = subprocess.run([config.PMTILES, "tile", str(path), str(z), str(x), str(y)], stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE)
+    done = _run(["tile", str(path), str(z), str(x), str(y)], stderr=subprocess.PIPE, text=False, encoding=None,
+                errors=None)
     if done.returncode != 0:
         raise RuntimeError(f"pmtiles tile falhou em {path.name} {z}/{x}/{y}: "
                            f"{done.stderr.decode('utf-8', 'replace')[-300:]}")

@@ -35,8 +35,9 @@ bytes necessárias.
    sha256, **todo tile é aberto** (`carcara/archive.py`): cada um é um gzip, que leva o CRC-32 do que guarda. É a única
    conferência dos bytes que vieram da rede: o `pmtiles` aceita uma resposta 200 a um pedido de pedaço, não nota um build
    trocado no meio do recorte, e o `verify` dele não olha o conteúdo dos tiles. Se o `pmtiles extract` falhar (em geral,
-   a rede) ou um tile vier estragado, o recorte do build é tentado mais uma vez, do zero, depois de 30 s. O **pacote
-   leve** do estado sai do arquivo completo já no disco, sem nenhum pedido ao build:
+   a rede), passar de 20 minutos (`CUT_TIMEOUT`: o cliente HTTP dele não tem limite) ou um tile vier estragado, o
+   recorte do build é tentado mais uma vez, do zero, depois de 30 s. O **pacote leve** do estado sai do arquivo completo
+   já no disco, sem nenhum pedido ao build:
 
    ```
    pmtiles extract carcara-GO.pmtiles carcara-GO-leve.pmtiles --maxzoom=13

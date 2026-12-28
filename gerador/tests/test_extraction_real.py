@@ -4,11 +4,13 @@ Sem o binário na versão fixada (CARCARA_PMTILES ou PATH), estes testes são pu
 """
 import math
 import shutil
+import socket
 import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from carcara import archive, config, extraction, pmtiles_tool, regions  # noqa: E402
@@ -148,6 +150,15 @@ class RealToolTest(unittest.TestCase):
         dest = self.folder / "nada.pmtiles"
         with self.assertRaises(RuntimeError):
             extraction.extract(str(self.folder / "nao-existe.pmtiles"), dest, maxzoom=14)
+        self.assertEqual([], [p.name for p in self.folder.iterdir()])
+
+    def test_a_server_that_never_answers_does_not_hold_the_generation(self):
+        """O cliente HTTP da ferramenta não tem tempo limite: sem o nosso, este recorte esperaria para sempre."""
+        dest = self.folder / "nada.pmtiles"
+        with socket.create_server(("127.0.0.1", 0)) as server, mock.patch.object(config, "CUT_TIMEOUT", 0.5):
+            with self.assertRaises(extraction.ExtractError) as ctx:
+                extraction.extract(f"http://127.0.0.1:{server.getsockname()[1]}/build.pmtiles", dest, maxzoom=14)
+        self.assertIn("sem terminar", str(ctx.exception))
         self.assertEqual([], [p.name for p in self.folder.iterdir()])
 
     def test_two_extracts_of_the_same_source_are_identical(self):

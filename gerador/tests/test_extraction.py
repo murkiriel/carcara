@@ -1,3 +1,4 @@
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -215,6 +216,23 @@ class ExtractCommandTest(unittest.TestCase):
         self.assertIn("Failed to extract", str(ctx.exception))
         self.assertIsInstance(ctx.exception, extraction.ExtractError)  # é o que packs repete (a origem remota)
         self.assertEqual([], list(self.dest.parent.iterdir()))
+
+    def test_every_command_has_a_time_limit(self):
+        with self.fake_tool() as run:
+            extraction.extract("https://exemplo.invalid/build.pmtiles", self.dest, maxzoom=15)
+            self.assertEqual(config.CUT_TIMEOUT, run.call_args.kwargs["timeout"])
+        for output, call in [("", lambda: extraction.verify(self.dest)), ("{}", lambda: extraction.metadata(self.dest)),
+                             (DRY_RUN_OUTPUT, lambda: extraction.dry_run("origem.pmtiles", Path("GO.geojson"), 13)),
+                             (b"", lambda: extraction.read_tile(self.dest, 1, 0, 0))]:
+            with self.fake_tool(output=output, writes=None) as run:
+                call()
+            self.assertEqual(config.TOOL_TIMEOUT, run.call_args.kwargs["timeout"])
+
+    def test_a_cut_past_the_time_limit_is_the_error_that_is_tried_again(self):
+        with mock.patch.object(extraction.subprocess, "run", side_effect=subprocess.TimeoutExpired("pmtiles", 1200)):
+            with self.assertRaises(extraction.ExtractError) as ctx:
+                extraction.extract("https://exemplo.invalid/build.pmtiles", self.dest, maxzoom=15)
+        self.assertIn("20 minutos", str(ctx.exception))
 
     def test_success_without_a_file_is_an_error(self):
         with self.fake_tool(writes=None):

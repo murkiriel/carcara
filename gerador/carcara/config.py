@@ -44,6 +44,14 @@ DOWNLOAD_THREADS = 4
 CUT_ATTEMPTS = 2
 CUT_RETRY_DELAY = 30
 
+# Tempo máximo de um recorte e de um comando que só lê (`show`, `verify`, `tile`, a simulação), em segundos. O cliente
+# HTTP do `pmtiles` não tem limite nenhum: uma conexão que para de mandar dados sem cair prenderia a geração até o job
+# ser cancelado, 3 horas depois. Passou disto, o recorte é morto e tentado de novo. O mais demorado das gerações no
+# Actions levou 128 s (Mato Grosso, 2026-12-27, com a rede quase parada); 20 minutos dão para o maior pacote (600 MB)
+# a 0,5 MB/s.
+CUT_TIMEOUT = 20 * 60
+TOOL_TIMEOUT = 5 * 60
+
 # O binário `pmtiles` (go-pmtiles). CARCARA_PMTILES aponta para ele quando não está no PATH.
 PMTILES = os.environ.get("CARCARA_PMTILES") or "pmtiles"
 
