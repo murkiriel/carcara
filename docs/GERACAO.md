@@ -182,7 +182,6 @@ workflow a consulta por `scripts/due.py`.
   que dá certo a fecha (`scripts/alert.py`, lógica em `carcara/alert.py`). Só tem permissão de ler o repositório e
   mexer em issues. Disparo à mão não avisa: quem disparou já está olhando. As duas issues, esta e a do vigia, só contam
   se foi o próprio robô que as abriu: num repositório público, qualquer pessoa pode abrir uma com o mesmo título.
-
 - O token do run só lê o repositório. Escreve nele apenas o job `generate`, e nas issues, só o `alert` e o `vigia`, cada
   um com a permissão declarada no próprio job. Só o checkout do `generate`, que faz o push do catálogo, deixa o token no
   disco do executor. Todo job tem limite de tempo. Os testes de `test_workflows.py` cobram os três.
@@ -222,9 +221,10 @@ no ar, qualquer um dos dois deixaria a publicação pela metade, e uma release n
 1. Criar a release em rascunho, com a etiqueta `build_id`. Um rascunho é retomado. Uma release já publicada com essa
    etiqueta e **os mesmos arquivos** (tamanho e sha256 do catálogo novo: a publicação anterior caiu entre a release e
    o push do catálogo) é aproveitada, e o fluxo segue direto para o passo 5; se qualquer arquivo difere, barra tudo.
-2. Enviar os 56 arquivos, o `LICENCA-DADOS.txt` e, por último, o próprio `catalogo.json`. O que já está na release com o tamanho e o sha256 certos não sobe de novo. Um envio que cai
-   ou passa de 20 minutos (`UPLOAD_TIMEOUT`) é tentado de novo, três vezes ao todo, substituindo o que tiver ficado pela
-   metade; ler e publicar a release também. Só criar a release não se repete: a resposta que se perde deixaria duas.
+2. Enviar os 56 arquivos, o `LICENCA-DADOS.txt` e, por último, o próprio `catalogo.json`. O que já está na release com
+   o tamanho e o sha256 certos não sobe de novo. Um envio que cai ou passa de 20 minutos (`UPLOAD_TIMEOUT`) é tentado
+   de novo, três vezes ao todo, substituindo o que tiver ficado pela metade; ler e publicar a release também. Só criar a
+   release não se repete: a resposta que se perde deixaria duas.
 3. Conferir na release o tamanho e o sha256 de cada arquivo, pelo que o GitHub informa (`digest`). Se o GitHub
    não informar o sha256 de algum, ou se algum não bater, a release continua rascunho.
 4. Publicar a release.

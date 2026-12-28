@@ -7,7 +7,7 @@ from pathlib import Path
 GENERATOR_DIR = Path(__file__).resolve().parent.parent
 REPO = GENERATOR_DIR.parent
 DATA = GENERATOR_DIR / "data"
-RAW = DATA / "raw"                   # malha do IBGE, arquivo de recursos baixado
+RAW = DATA / "raw"                   # o arquivo de recursos baixado
 DIST = DATA / "dist"                 # os pacotes e o catalogo.json desta geração
 REGIONS = DATA / "regioes"           # um GeoJSON por UF, com a margem, e o do Brasil
 MEASUREMENTS = DATA / "medicoes"     # resultados das medições de tamanho

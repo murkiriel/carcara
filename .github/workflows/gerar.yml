@@ -16,7 +16,7 @@
 # (Actions -> gerar -> Run workflow), com "publish" marcado. À mão, a qualquer momento, o workflow gera; só publica
 # se "publish" for marcado. Sem isso, gera e valida, e o relatório fica nos artefatos.
 #
-# O recorte é cópia de bytes: pede pouca memória e pouco processador. O que pesa é a rede (cerca de 4,8 GB baixados
+# O recorte é cópia de bytes: pede pouca memória e pouco processador. O que pesa é a rede (cerca de 4,9 GB baixados
 # do build, sempre com 4 pedidos em paralelo) e o disco (cerca de 6 GB de pacotes).
 name: gerar
 

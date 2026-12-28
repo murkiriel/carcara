@@ -1,14 +1,14 @@
 """Gera os pacotes de uma geração em data/dist/: um por estado, o leve de cada um, a base e os recursos.
 
-    python generate.py                     # as 27 UFs: baixa cerca de 4,8 GB do build da Protomaps
+    python generate.py                     # as 27 UFs: baixa cerca de 4,9 GB do build da Protomaps
     python generate.py --states DF,GO      # só estas UFs (e a base): para desenvolver e testar
     python generate.py --no-light          # sem os pacotes leves
     python generate.py --accept-drop       # passa por cima da trava de queda (pacote que encolheu)
 
-Etapas, em ordem: prepare (confere a ferramenta, baixa a malha do IBGE, monta os polígonos, escolhe o build),
-packs (recorta), resources (ícones e fontes), validate (as travas de carcara/validation.py), catalog (escreve
-data/dist/catalogo.json). O que já foi recortado do mesmo build é reaproveitado: se a geração cair no meio, rodar
-de novo continua de onde parou.
+Etapas, em ordem: prepare (confere a ferramenta e a malha do IBGE, monta os polígonos, escolhe o build), packs
+(recorta e abre todo tile), resources (ícones e fontes), validate (as travas de carcara/validation.py), catalog
+(escreve data/dist/catalogo.json). O que já foi recortado do mesmo build, com a mesma receita, é reaproveitado: se a
+geração cair no meio, rodar de novo continua de onde parou.
 
 Se uma trava barra, o comando termina com código 1, lista os problemas, deixa a marca GERACAO_EM_ANDAMENTO e não
 escreve o catálogo.

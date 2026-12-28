@@ -121,7 +121,8 @@ primeiro: não passe o `bbox` direto para uma biblioteca de GeoJSON. A ordem fic
   sem rótulos), e as folhas de ícones da origem (`sprites/v4/`) não têm posto de combustível nem prefeitura
   (`townhall`). Esses dois, desenhados pelo projeto, estão nas folhas de `sprites/carcara-v4/`.
 - **Os dados são os do OpenStreetMap do dia do build**, com as lacunas e os erros dele.
-- **Um pacote por estado, não por cidade**: o menor completo (AP) tem 24 MB; o maior (MG), 595 MB.
+- **Um pacote por estado, não por cidade**: o menor completo (AP) tem cerca de 24 MB; o maior (MG), cerca de
+  600 MB.
 
 ## Geração e reprodutibilidade
 

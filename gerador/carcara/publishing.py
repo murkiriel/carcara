@@ -116,9 +116,11 @@ def publish_release(gh: Gh, tag: str, files: List[Tuple[Path, str]], title: str,
                     catalog_file: Optional[Path] = None) -> bool:
     """Cria (ou retoma) o rascunho, sobe o que falta e publica. `files` = [(arquivo, sha256 esperado)]; o
     `catalog_file` sobe depois deles, mas não conta para dizer se uma release publicada é a mesma: refeito do mesmo
-    build, ele muda só na hora da geração. Devolve True se a release JÁ estava publicada com exatamente estes arquivos (nada foi subido: quem chama segue
-    para o catálogo). Levanta ReleaseAlreadyPublished (publicada, mas com arquivos diferentes) ou GhError; enquanto
-    algo não conferir, a release continua rascunho."""
+    build, ele muda só na hora da geração.
+
+    Devolve True se a release JÁ estava publicada com exatamente estes arquivos (nada foi subido: quem chama segue para
+    o catálogo). Levanta ReleaseAlreadyPublished (publicada, mas com arquivos diferentes) ou GhError; enquanto algo não
+    conferir, a release continua rascunho."""
     state, assets = release_state(gh, tag)
     if state == "publicada":
         different = [path.name for path, sha256 in files if assets.get(path.name) != (path.stat().st_size, sha256)]
@@ -374,9 +376,9 @@ def push_with_retry(git: Git, branch: str, log: Callable[[str], None] = print, r
 def publish_generation(cat: dict, dist: Path, repo: Path, gh: Gh, git: Git, commit: bool, push: bool, keep: int,
                        log: Callable[[str], None] = print) -> None:
     """Sobe a release da geração `cat` (os arquivos do catálogo e, por último, o LICENCA-DADOS.txt e o próprio
-    catálogo, gravados em `dist`), e só então grava o catálogo e as tabelas do README em `repo`; com `commit`, faz o commit só desses dois
-    arquivos; com `push`, envia e apaga as releases antigas. Lança NotReady, sem subir nada, se o catálogo não teria
-    como ser enviado ou se o README não tem como recebê-lo."""
+    catálogo, gravados em `dist`), e só então grava o catálogo e as tabelas do README em `repo`; com `commit`, faz o
+    commit só desses dois arquivos; com `push`, envia e apaga as releases antigas. Lança NotReady, sem subir nada, se o
+    catálogo não teria como ser enviado ou se o README não tem como recebê-lo."""
     tag = cat["build_id"]
     branch = _branch(git) if push else ""
     if push:
