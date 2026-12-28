@@ -1,3 +1,4 @@
+import gzip
 import struct
 import sys
 import tempfile
@@ -47,6 +48,24 @@ class CheckTilesTest(unittest.TestCase):
         content = bytearray(FIXTURE.read_bytes())
         content[data_offset(content) + 20_000] ^= 0x01
         self.assertDamaged(bytes(content), "não descompacta")
+
+    def test_any_bit_changed_in_a_tile_is_found_or_changes_nothing(self):
+        """Os que passam são os que ninguém lê: do cabeçalho do gzip, o aviso de texto (byte 3), a data, o nível e o sistema;
+        e o enchimento do último byte comprimido, logo antes dos 8 do CRC e do tamanho."""
+        tile = mvt_builder.tile({"roads": 3, "earth": 1})
+        content = pmtiles_builder.archive({pmtiles_builder.tile_id(2): tile}, 2, 2)
+        start, unseen = data_offset(content), set()
+        for position in range(len(tile)):
+            for bit in range(8):
+                changed = bytearray(content)
+                changed[start + position] ^= 1 << bit
+                try:
+                    self.check(bytes(changed))
+                except archive.DamagedTile:
+                    continue
+                self.assertEqual(gzip.decompress(tile), gzip.decompress(bytes(changed[start:start + len(tile)])))
+                unseen.add(position)
+        self.assertEqual({*range(3, 10), len(tile) - 9}, unseen)
 
     def test_tiles_are_found_through_leaf_directories(self):
         # Os pacotes de estado têm folhas (a raiz só cabe em 16 kB); a do arquivo real de teste não tem nenhuma.

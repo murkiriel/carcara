@@ -4,7 +4,8 @@ O `pmtiles verify` confere os diretórios e, como diz a ajuda dele, não olha o 
 copia o que o servidor manda sem conferir: aceita uma resposta 200 (o arquivo desde o começo) a um pedido de pedaço, e
 não compara o ETag de um pedido com o do seguinte. Uma resposta errada, ou um build trocado no meio do recorte, viraria
 tiles de lixo debaixo de um diretório certo. Cada tile é um gzip, que leva o CRC-32 e o tamanho do que guarda:
-descompactar todos acusa qualquer byte fora do lugar.
+descompactar todos acusa qualquer mudança no conteúdo. Só escapam os bits que ninguém lê (a data, o nível e o sistema no
+cabeçalho do gzip, e o enchimento do último byte comprimido), e trocá-los não muda o tile.
 
 Só a leitura que isto pede, com a stdlib. O formato: https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md
 """
