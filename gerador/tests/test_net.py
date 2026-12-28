@@ -1,3 +1,4 @@
+import gzip
 import hashlib
 import sys
 import tempfile
@@ -10,6 +11,14 @@ from carcara import net  # noqa: E402
 from tests.fake_server import FakeServer  # noqa: E402
 
 SAMPLE_DATA = bytes(range(256)) * 4000  # ~1 MB
+
+
+def bad_gzips(content: bytes):
+    """As formas de um corpo comprimido chegar estragado com o Content-Length certo: um byte trocado, o fim que falta (uma
+    cópia cortada num intermediário) e algo que nem gzip é."""
+    good = gzip.compress(content)
+    middle = len(good) // 2
+    return [good[:middle] + bytes([good[middle] ^ 0xFF]) + good[middle + 1:], good[:-4], b"<html>erro</html>"]
 
 
 class DownloadTest(unittest.TestCase):
@@ -65,6 +74,24 @@ class DownloadTest(unittest.TestCase):
             net.download(s.url("/a"), self.dest, identity="v1", delay=0)
             self.assertEqual(SAMPLE_DATA, self.dest.read_bytes())
 
+    def test_gzip_that_arrives_damaged_is_downloaded_again(self):
+        for bad in bad_gzips(SAMPLE_DATA):
+            with self.subTest(bad[:20]), FakeServer() as s:
+                s.files["/a"] = SAMPLE_DATA
+                s.gzip_always.add("/a")
+                s.bad_gzip["/a"] = [bad]
+                net.download(s.url("/a"), self.dest, delay=0)
+                self.assertEqual(SAMPLE_DATA, self.dest.read_bytes())
+
+    def test_gzip_always_damaged_is_an_error_and_leaves_nothing(self):
+        with FakeServer() as s:
+            s.files["/a"] = SAMPLE_DATA
+            s.gzip_always.add("/a")
+            s.bad_gzip["/a"] = bad_gzips(SAMPLE_DATA)
+            with self.assertRaises(net.DownloadError):
+                net.download(s.url("/a"), self.dest, attempts=3, delay=0)
+        self.assertFalse(self.dest.exists())
+
     def test_404_fails_immediately(self):
         with FakeServer() as s:
             t0 = time.time()
@@ -112,6 +139,17 @@ class TextTest(unittest.TestCase):
             s.files["/t"] = "ação\n".encode()
             s.gzip_always.add("/t")
             self.assertEqual("ação\n", net.fetch_text(s.url("/t"), delay=0))
+
+    def test_gzip_text_that_arrives_damaged_is_asked_again(self):
+        """O índice de builds: metade dele, aceita como inteira, faria a geração parar dizendo que ele não é JSON."""
+        with FakeServer() as s:
+            s.files["/t"] = "ação ".encode() * 500
+            s.gzip_always.add("/t")
+            s.bad_gzip["/t"] = bad_gzips(s.files["/t"])
+            self.assertEqual("ação " * 500, net.fetch_text(s.url("/t"), attempts=4, delay=0))
+            s.bad_gzip["/t"] = bad_gzips(s.files["/t"])
+            with self.assertRaises(net.DownloadError):
+                net.fetch_text(s.url("/t"), attempts=3, delay=0)
 
     def test_text_404_fails_immediately(self):
         with FakeServer() as s:

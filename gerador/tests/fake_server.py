@@ -15,7 +15,8 @@ class FakeServer:
     respostas desse caminho, manda o Content-Length inteiro mas fecha a conexão depois de n bytes (uma vez por item
     da lista). `no_range`: caminhos em que o servidor ignora Range e sempre manda 200. `code[caminho]`: status fixo.
     `gzip_always`: caminhos que vão sempre comprimidos (Content-Encoding: gzip, 200, sem Range), mesmo sem o cliente
-    pedir, como o IBGE faz com o urllib nos executores do GitHub Actions."""
+    pedir, como o IBGE faz com o urllib nos executores do GitHub Actions. `bad_gzip[caminho]`: os corpos estragados que
+    as próximas respostas comprimidas dele levam, um por resposta, antes de voltar ao certo."""
 
     def __init__(self) -> None:
         self.files: Dict[str, Content] = {}
@@ -23,6 +24,7 @@ class FakeServer:
         self.no_range: set = set()
         self.code: Dict[str, int] = {}
         self.gzip_always: set = set()
+        self.bad_gzip: Dict[str, List[bytes]] = {}
         self.requests: List[Tuple[str, Optional[str]]] = []
         server = self
 
@@ -45,7 +47,8 @@ class FakeServer:
                     return
                 data = content() if callable(content) else content
                 if self.path in server.gzip_always:
-                    body = gzip.compress(data)
+                    bad = server.bad_gzip.get(self.path)
+                    body = bad.pop(0) if bad else gzip.compress(data)
                     self.send_response(200)
                     self.send_header("Content-Encoding", "gzip")
                     self.send_header("Content-Length", str(len(body)))
@@ -81,7 +84,8 @@ class FakeServer:
 
         self._http = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.base = f"http://127.0.0.1:{self._http.server_address[1]}"
-        self._thread = threading.Thread(target=self._http.serve_forever, daemon=True)
+        # O intervalo padrão, de 0,5 s, é o que cada teste esperaria no `shutdown`.
+        self._thread = threading.Thread(target=self._http.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
 
     def __enter__(self) -> "FakeServer":
         self._thread.start()
