@@ -1,13 +1,15 @@
 """Publicação da release com um `gh` falso em memória: NENHUM teste aqui chama o GitHub nem o programa gh."""
 import hashlib
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import publishing  # noqa: E402
+from carcara import config, publishing  # noqa: E402
 
 TAG = "2026-10-01-2b7e7669"
 
@@ -17,14 +19,16 @@ def sha256_of(path: Path) -> str:
 
 
 class FakeGh:
-    """Imita as respostas do `gh release ...` usadas pela publicação. `fail_upload_of`: nomes de arquivo cujo
-    próximo upload falha (uma vez cada), como uma conexão que cai no meio. `corrupt_upload_of`: nomes que sobem com
-    o tamanho certo e o conteúdo errado. `without_digest`: o GitHub não informa o sha256 dos arquivos."""
+    """Imita as respostas do `gh release ...` usadas pela publicação. `fail_upload_of`: {arquivo: quantas vezes o envio
+    dele ainda falha}, como uma conexão que cai no meio. `fail_at`: {(ação, número da chamada)} que respondem com um
+    erro do servidor. `corrupt_upload_of`: nomes que sobem com o tamanho certo e o conteúdo errado. `without_digest`: o
+    GitHub não informa o sha256 dos arquivos."""
 
     def __init__(self):
         self.releases = {}  # tag -> {"draft": bool, "assets": {nome: (tamanho, sha256)}}
         self.commands = []
-        self.fail_upload_of = set()
+        self.fail_upload_of = {}
+        self.fail_at = set()
         self.corrupt_upload_of = set()
         self.without_digest = False
         self.fixed_error = None  # (código, stderr) devolvido para qualquer comando
@@ -34,6 +38,8 @@ class FakeGh:
         if self.fixed_error:
             return self.fixed_error[0], "", self.fixed_error[1]
         action, tag = args[1], args[2]
+        if (action, self.actions().count(action)) in self.fail_at:
+            return 1, "", "HTTP 502: Bad Gateway (https://api.github.com/)"
         rel = self.releases.get(tag)
         if action == "view":
             if rel is None:
@@ -46,8 +52,8 @@ class FakeGh:
             return 0, "", ""
         if action == "upload":
             path = Path(args[3])
-            if path.name in self.fail_upload_of:
-                self.fail_upload_of.discard(path.name)
+            if self.fail_upload_of.get(path.name):
+                self.fail_upload_of[path.name] -= 1
                 return 1, "", f"upload of {path.name} failed: connection reset"
             if path.name in rel["assets"] and "--clobber" not in args:
                 return 1, "", f"asset {path.name} already exists"
@@ -59,6 +65,9 @@ class FakeGh:
             rel["draft"] = False
             return 0, "", ""
         return 1, "", f"comando inesperado: {args}"
+
+    def actions(self):
+        return [c[1] for c in self.commands]
 
     def uploads(self):
         return [Path(c[3]).name for c in self.commands if c[1] == "upload"]
@@ -73,6 +82,8 @@ class ReleaseTest(unittest.TestCase):
             (folder / name).write_bytes(name.encode() * size)
             self.files.append((folder / name, sha256_of(folder / name)))
         self.gh = FakeGh()
+        mock.patch.object(publishing, "RETRY_DELAY", 0).start()
+        self.addCleanup(mock.patch.stopall)
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -94,7 +105,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertEqual("edit", actions[-1])  # publicar é a última coisa
 
     def test_interrupted_upload_is_resumed(self):
-        self.gh.fail_upload_of.add("carcara-DF.pmtiles")
+        self.gh.fail_upload_of["carcara-DF.pmtiles"] = 3
         with self.assertRaises(publishing.GhError):
             self.publish()
         rel = self.gh.releases[TAG]
@@ -104,6 +115,29 @@ class ReleaseTest(unittest.TestCase):
         self.assertFalse(rel["draft"])
         self.assertEqual(3, len(rel["assets"]))
         self.assertNotIn("carcara-base.pmtiles", self.gh.uploads())  # o que já tinha subido não sobe de novo
+
+    def test_an_upload_that_fails_is_tried_again(self):
+        """São uns 10 minutos e 57 envios: um que cai não pode jogar fora a geração inteira."""
+        self.gh.fail_upload_of["carcara-DF.pmtiles"] = 2
+        self.publish()
+        self.assertFalse(self.gh.releases[TAG]["draft"])
+        self.assertEqual(self.expected_assets(), self.gh.releases[TAG]["assets"])
+        tries = [c for c in self.gh.commands if c[1] == "upload" and c[3].endswith("carcara-DF.pmtiles")]
+        # O envio que caiu pode ter deixado o arquivo pela metade na release: a nova tentativa o substitui.
+        self.assertEqual([True, True, True], ["--clobber" in c for c in tries])
+
+    def test_reading_and_publishing_the_release_are_tried_again_too(self):
+        # A 2ª leitura é a conferência depois de tudo no ar; sem outra tentativa, 6 GB enviados ficariam em rascunho.
+        self.gh.fail_at = {("view", 1), ("view", 3), ("edit", 1)}
+        self.publish()
+        self.assertFalse(self.gh.releases[TAG]["draft"])
+
+    def test_creating_the_release_is_not_tried_again(self):
+        # Se a resposta se perdeu, a release foi criada: criar de novo deixaria dois rascunhos com a mesma etiqueta.
+        self.gh.fail_at = {("create", 1)}
+        with self.assertRaises(publishing.GhError):
+            self.publish()
+        self.assertEqual(["view", "create"], self.gh.actions())
 
     def test_asset_with_wrong_size_is_reuploaded(self):
         self.gh.releases[TAG] = {"draft": True, "assets": {"carcara-base.pmtiles": (7, "0" * 64)}}
@@ -183,6 +217,22 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(publishing.GhError):
             publishing.release_state(self.gh, TAG)
         self.assertEqual(1, len(self.gh.commands))  # não tentou criar nada
+
+
+class RealCommandsTest(unittest.TestCase):
+    """O `gh` e o `git` de verdade têm limite de tempo: uma conexão parada não segura a publicação até o fim do job."""
+
+    def test_a_command_that_does_not_end_is_a_failure_with_the_reason(self):
+        for real, arguments, limit in ((lambda: publishing.gh_real(["release", "upload", TAG, "x"]), "release upload",
+                                        config.UPLOAD_TIMEOUT),
+                                       (lambda: publishing.git_real("push"), "push", config.TOOL_TIMEOUT)):
+            expired = subprocess.TimeoutExpired(["x"], limit)
+            with mock.patch.object(subprocess, "run", side_effect=expired) as run:
+                code, _, error = real()
+            self.assertEqual(limit, run.call_args.kwargs["timeout"])
+            self.assertNotEqual(0, code)
+            self.assertIn(f"{limit // 60} minutos", error)
+            self.assertIn(arguments, " ".join(run.call_args.args[0]))
 
 
 class RulesTest(unittest.TestCase):

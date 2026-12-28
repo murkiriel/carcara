@@ -209,19 +209,25 @@ termos de uso.
 
 `python scripts/publish.py --release --commit --push`, com a lógica em `carcara/publishing.py`. Antes de
 qualquer coisa, as travas da publicação: a geração é completa (as 27 UFs), não tem a marca de geração caída, e
-cada arquivo no disco tem o tamanho e o sha256 que o catálogo diz.
+cada arquivo no disco tem o tamanho e o sha256 que o catálogo diz. O que pode impedir a gravação do catálogo no fim (o
+README sem os marcadores das tabelas, o checkout sem branch) também é conferido aqui: depois, com a release já no ar,
+deixaria a publicação pela metade, e uma release nova sem catálogo a cada tentativa.
 
 1. Criar a release em rascunho, com a etiqueta `build_id`. Um rascunho é retomado. Uma release já publicada com essa
    etiqueta e **os mesmos arquivos** (tamanho e sha256 do catálogo novo: a publicação anterior caiu entre a release e
    o push do catálogo) é aproveitada, e o fluxo segue direto para o passo 5; se qualquer arquivo difere, barra tudo.
-2. Enviar os 56 arquivos. O que já está na release com o tamanho e o sha256 certos não sobe de novo.
+2. Enviar os 56 arquivos. O que já está na release com o tamanho e o sha256 certos não sobe de novo. Um envio que cai
+   ou passa de 20 minutos (`UPLOAD_TIMEOUT`) é tentado de novo, três vezes ao todo, substituindo o que tiver ficado pela
+   metade; ler e publicar a release também. Só criar a release não se repete: a resposta que se perde deixaria duas.
 3. Conferir na release o tamanho e o sha256 de cada arquivo, pelo que o GitHub informa (`digest`). Se o GitHub
    não informar o sha256 de algum, ou se algum não bater, a release continua rascunho.
 4. Publicar a release.
 5. Gravar o `catalogo.json` e as tabelas de situação (a próxima geração, calculada pela regra do domingo, e o que o
    catálogo diz) e de downloads do README, em um commit só desses dois arquivos. O checkout é da ponta do `main` no
    começo do job, e a geração leva uns 20 minutos: antes do push, `git pull --rebase origin <branch>` (os commits do
-   robô só mexem nesses dois arquivos) e, se o push for recusado, mais uma tentativa depois de sincronizar de novo.
+   robô só mexem nesses dois arquivos). Um push recusado, ou uma queda de rede num dos dois, é tentado de novo do
+   começo, três vezes ao todo. Se nem assim, o log diz que a release está no ar e o catálogo não, e o disparo seguinte
+   completa.
 6. Só depois do push, apagar as releases além das 12 mais recentes (`CARCARA_KEEP_GENERATIONS`), e os rascunhos órfãos. A limpeza nunca apaga a release do
    catálogo publicado nem etiqueta fora do formato do `build_id`, e falha na limpeza vira aviso, não derruba a
    publicação.

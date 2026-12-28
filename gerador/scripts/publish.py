@@ -23,10 +23,11 @@ Não publica se:
 - a geração vem de um build mais antigo que o da publicada (--accept-older),
 - já existe uma release PUBLICADA com o mesmo build_id e arquivos diferentes dos do catálogo (um rascunho é
   retomado; uma publicada IGUAL ao catálogo, de uma publicação que caiu antes do push, segue direto para o commit),
-- com --commit, o git do repositório não está com o e-mail anônimo do GitHub.
+- com --commit, o git do repositório não está com o e-mail anônimo do GitHub,
+- o README está sem os marcadores das tabelas ou, com --push, o checkout está sem branch.
 
-Antes do push, o git faz `pull --rebase` do mesmo branch, e um push recusado é tentado mais uma vez, depois de
-sincronizar de novo. Depois do push do catálogo novo, as releases antigas são apagadas: ficam a do catálogo e as
+Antes do push, o git faz `pull --rebase` do mesmo branch; um push recusado ou uma queda de rede são tentados de novo,
+três vezes ao todo. Depois do push do catálogo novo, as releases antigas são apagadas: ficam a do catálogo e as
 anteriores mais recentes, config.KEEP_GENERATIONS no total. Só depois do push, porque até ali o catálogo publicado
 ainda aponta para a geração anterior. Se a limpeza falhar, vira aviso: a geração já está publicada, e a próxima
 publicação tenta de novo.
@@ -119,7 +120,7 @@ def main() -> int:
     try:
         publishing.publish_generation(cat, config.DIST, config.REPO, publishing.gh_real, publishing.git_real,
                                       commit=args.commit, push=args.push, keep=config.KEEP_GENERATIONS)
-    except (publishing.GhError, publishing.GitError, publishing.ReleaseAlreadyPublished) as e:
+    except (publishing.GhError, publishing.GitError, publishing.NotReady, publishing.ReleaseAlreadyPublished) as e:
         print(f"Publicação interrompida: {e}", file=sys.stderr)
         return 1
     return 0

@@ -59,6 +59,8 @@ CUT_RETRY_DELAY = 30
 # a 0,5 MB/s.
 CUT_TIMEOUT = 20 * 60
 TOOL_TIMEOUT = 5 * 60
+# E o de um comando do `gh` na publicação: o envio do maior pacote é o mais demorado, e a conta é a mesma.
+UPLOAD_TIMEOUT = 20 * 60
 
 # O binário `pmtiles` (go-pmtiles). CARCARA_PMTILES aponta para ele quando não está no PATH.
 PMTILES = os.environ.get("CARCARA_PMTILES") or "pmtiles"
