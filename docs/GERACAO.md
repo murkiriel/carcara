@@ -31,9 +31,12 @@ bytes necessárias.
        --region=GO.geojson --maxzoom=15 --download-threads=4
    ```
 
-   O arquivo é gravado com um nome provisório e só recebe o nome final quando está inteiro. Se o `pmtiles extract`
-   falhar (em geral, a rede), o recorte do build é tentado mais uma vez, do zero, depois de 30 s. O **pacote leve** do
-   estado sai do arquivo completo já no disco, sem nenhum pedido ao build:
+   O arquivo é gravado com um nome provisório e só recebe o nome final quando está inteiro. Depois do crédito e antes do
+   sha256, **todo tile é aberto** (`carcara/archive.py`): cada um é um gzip, que leva o CRC-32 do que guarda. É a única
+   conferência dos bytes que vieram da rede: o `pmtiles` aceita uma resposta 200 a um pedido de pedaço, não nota um build
+   trocado no meio do recorte, e o `verify` dele não olha o conteúdo dos tiles. Se o `pmtiles extract` falhar (em geral,
+   a rede) ou um tile vier estragado, o recorte do build é tentado mais uma vez, do zero, depois de 30 s. O **pacote
+   leve** do estado sai do arquivo completo já no disco, sem nenhum pedido ao build:
 
    ```
    pmtiles extract carcara-GO.pmtiles carcara-GO-leve.pmtiles --maxzoom=13
@@ -72,7 +75,9 @@ O arquivo de origem precisa estar "clustered" (tiles ordenados no arquivo); os b
 
 ### O que a etapa A exige da máquina
 
-Pouca memória e pouco processamento: é cópia de bytes. O gargalo é a rede e o disco para os arquivos de saída.
+Pouca memória e pouco processamento: é cópia de bytes, mais a abertura de todos os tiles (70 a 100 MB/s num núcleo,
+medidos em 2026-12-28 com os pacotes publicados: 1 a 2 minutos para os 6 GB de uma geração). O gargalo é a rede e o disco
+para os arquivos de saída.
 O total baixado da Protomaps por geração é, mais ou menos, a soma dos tamanhos dos pacotes. Tempo e tamanho
 reais são a medição M3.
 
@@ -125,7 +130,7 @@ passada por cima é a de queda, com `--accept-drop`, e isso fica escrito no log.
 
 | Trava | O que confere |
 |---|---|
-| Estrutura | `pmtiles verify` em cada arquivo: os completos, os leves e a base |
+| Estrutura | `pmtiles verify` em cada arquivo: os completos, os leves e a base. Uma linha `Invalid:` na saída dele também barra: a ferramenta escreve algumas e termina com código 0. O conteúdo dos tiles já foi conferido no recorte, um por um |
 | Cabeçalho | Tiles MVT, compressão gzip, "clustered", zoom mínimo 0 e zoom máximo do tipo do pacote (15, 13 no leve, 9 na base); a área do arquivo cobre o retângulo da UF (na base, o de todas as UFs) |
 | Conteúdo | Sobre a capital de cada UF: o tile do zoom mais fundo do pacote existe, descompacta, decodifica e tem feições em `roads`; o tile do zoom 12 tem feições em `places`. Na base, o tile do zoom 9 sobre Brasília tem as duas |
 | Divisa | Para cada par de UFs vizinhas (51 pares no país), o tile sobre um ponto da divisa, nos zooms 15 e 12, existe nos dois pacotes e é idêntico byte a byte |

@@ -234,6 +234,16 @@ class ExtractCommandTest(unittest.TestCase):
                 extraction.verify(self.dest)
         self.assertIn("out of bounds", str(ctx.exception))
 
+    def test_verify_that_only_logs_the_problem_is_a_failure_too(self):
+        """Para uma entrada fora da seção de tiles, o `pmtiles verify` (1.31.2, verify.go) só escreve a linha no log e
+        termina com código 0."""
+        output = ("2026/12/28 06:00:00 verify.go:123: Invalid: {13 9000 100 1} outside of tile data section\n"
+                  "2026/12/28 06:00:00 verify.go:169: Completed verify in 1.2ms.\n")
+        with self.fake_tool(returncode=0, output=output):
+            with self.assertRaises(RuntimeError) as ctx:
+                extraction.verify(self.dest)
+        self.assertIn("outside of tile data section", str(ctx.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

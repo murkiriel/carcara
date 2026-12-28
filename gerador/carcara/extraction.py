@@ -140,10 +140,15 @@ def _last_lines(output: str, count: int = 5) -> str:
 
 
 def verify(path: Path) -> None:
-    """Confere a estrutura do arquivo (`pmtiles verify`). Lança se ele estiver truncado ou não for PMTiles."""
+    """Confere a estrutura do arquivo (`pmtiles verify`). Lança se ele estiver truncado ou não for PMTiles.
+
+    Para uma entrada que aponta para fora da seção de tiles, a ferramenta só escreve "Invalid: ..." no log e termina com
+    código 0 (1.31.2, verify.go). O conteúdo dos tiles ela não olha: quem confere é o archive.py."""
     done = _run(["verify", str(path)])
-    if done.returncode != 0:
-        raise RuntimeError(f"pmtiles verify recusou {path.name}:\n{_last_lines(done.stdout)}")
+    if done.returncode != 0 or "Invalid:" in done.stdout:
+        invalid = [line for line in done.stdout.splitlines() if "Invalid:" in line][:3]
+        raise RuntimeError(f"pmtiles verify recusou {path.name}:\n"
+                           f"{chr(10).join(invalid) or _last_lines(done.stdout)}")
 
 
 def parse_header(header_json: str, show_text: str) -> Header:

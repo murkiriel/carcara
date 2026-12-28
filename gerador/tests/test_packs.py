@@ -1,3 +1,4 @@
+import hashlib
 import json
 import sys
 import tempfile
@@ -6,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import config, extraction, packs  # noqa: E402
+from carcara import archive, config, extraction, packs  # noqa: E402
 
 BUILD = {"key": "20261001.pmtiles", "url": "https://exemplo.invalid/20261001.pmtiles", "size": 138_000_000_000,
          "b3sum": "2b7e7669" + "0" * 56, "uploaded": "2026-10-01T08:53:09.033Z", "version": "4.15.2"}
@@ -46,6 +47,7 @@ class GenerateTest(unittest.TestCase):
 
         self._patches = [mock.patch.object(extraction, "extract", side_effect=fake_extract),
                          mock.patch.object(extraction, "set_attribution", side_effect=fake_set_attribution),
+                         mock.patch.object(archive, "check_tiles"),
                          mock.patch.object(extraction, "verify"),
                          mock.patch.object(extraction, "header", side_effect=lambda path: header(
                              13 if "-leve" in path.name else 9 if "base" in path.name else 15))]
@@ -90,6 +92,15 @@ class GenerateTest(unittest.TestCase):
         self.generate(states=("DF",))
         verified = sorted(call.args[0].name for call in extraction.verify.call_args_list)
         self.assertEqual(["carcara-DF-leve.pmtiles", "carcara-DF.pmtiles", "carcara-base.pmtiles"], verified)
+
+    def test_every_tile_of_every_file_is_opened_as_it_will_be_published(self):
+        """Depois do crédito, que regrava o arquivo, e antes do sha256: o que foi conferido é o que sai."""
+        opened = {}
+        archive.check_tiles.side_effect = lambda path: opened.update({path.name: path.read_bytes()})
+        result = self.generate(states=("DF",))
+        self.assertEqual(["carcara-DF-leve.pmtiles", "carcara-DF.pmtiles", "carcara-base.pmtiles"], sorted(opened))
+        for pack in (result["DF"], result["DF"]["light"], result["base"]):
+            self.assertEqual(hashlib.sha256(opened[pack["file"]]).hexdigest(), pack["sha256"], pack["file"])
 
     def test_every_file_gets_the_whole_credit_before_it_is_measured(self):
         # Decisão do dono em 2026-10-05: o crédito do ESA WorldCover também dentro de cada arquivo.
@@ -218,6 +229,7 @@ class CutRetryTest(unittest.TestCase):
 
         self._patches = [mock.patch.object(extraction, "extract", side_effect=fake_extract),
                          mock.patch.object(extraction, "set_attribution"),
+                         mock.patch.object(archive, "check_tiles"),
                          mock.patch.object(extraction, "verify"),
                          mock.patch.object(extraction, "header", return_value=header(15)),
                          mock.patch.object(config, "CUT_RETRY_DELAY", 0)]
@@ -263,6 +275,20 @@ class CutRetryTest(unittest.TestCase):
         self.cut()
         calls = extraction.extract.call_args_list
         self.assertEqual(calls[0], calls[1])
+
+    def test_a_cut_with_a_damaged_tile_is_made_again(self):
+        # Um pedaço que veio errado da rede: a segunda tentativa pede tudo de novo.
+        archive.check_tiles.side_effect = [archive.DamagedTile("carcara-DF.pmtiles: o tile não descompacta"), 7]
+        pack = self.cut()
+        self.assertEqual(2, len(self.attempts))
+        self.assertEqual("carcara-DF.pmtiles", pack["file"])
+
+    def test_a_tile_damaged_twice_stops_and_leaves_no_file(self):
+        archive.check_tiles.side_effect = archive.DamagedTile("carcara-DF.pmtiles: o tile não descompacta")
+        with self.assertRaises(archive.DamagedTile):
+            self.cut()
+        self.assertEqual(2, len(self.attempts))
+        self.assertFalse(self.dest.exists())
 
     def test_a_local_cut_is_not_repeated(self):
         self.failures = 1

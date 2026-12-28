@@ -173,6 +173,7 @@ quantos bytes cada recorte teria. O resultado vai para `data/medicoes/tamanhos_<
 | `carcara/regions.py` | O polígono de cada UF com a margem e o do Brasil, gravados como GeoJSON |
 | `generate.py` | Ponto de entrada da geração |
 | `carcara/extraction.py` | O `pmtiles extract` (simulação e recorte de verdade), o cabeçalho, os metadados e a conferência de um arquivo |
+| `carcara/archive.py` | Abre todo tile de um pacote: o CRC de cada um acusa um byte errado, que o `pmtiles verify` não vê |
 | `carcara/packs.py` | Os pacotes de uma geração: estado, leve e base; anota o que já foi feito e reaproveita |
 | `carcara/run_record.py` | O registro da geração: tempos, pico de disco, bytes baixados |
 | `carcara/validation.py` | As nove travas antes de publicar |

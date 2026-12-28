@@ -194,6 +194,7 @@ carcara/
 │   │   ├── sources.py        build da Protomaps pelo índice, malha do IBGE conferida
 │   │   ├── regions.py        polígonos das UFs com margem, GeoJSON para o recorte
 │   │   ├── extraction.py     chama o pmtiles extract e lê o que ele informa
+│   │   ├── archive.py        abre todo tile de um pacote: o CRC acusa o byte errado
 │   │   ├── packs.py          os pacotes de uma geração: estado, leve e base
 │   │   ├── pmtiles_tool.py   instala o pmtiles fixado e recusa outra versão
 │   │   ├── resources.py      monta o pacote de ícones e fontes

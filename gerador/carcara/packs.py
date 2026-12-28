@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from . import config, extraction, regions
+from . import archive, config, extraction, regions
 from .util import file_hash
 
 BASE = "base"
@@ -80,17 +80,30 @@ def _save_manifest(dist: Path, build: Dict[str, object], done: Dict[str, Dict[st
     (dist / MANIFEST).write_text(text, encoding="utf-8")
 
 
+def _extract(source: str, dest: Path, maxzoom: int, region: Optional[Path]) -> extraction.Estimate:
+    """O recorte com o crédito, e todo tile dele aberto. O que foi conferido é o arquivo final: o crédito regrava o
+    arquivo, e o sha256 (`_record`) vem logo depois."""
+    summary = extraction.extract(source, dest, maxzoom, region)
+    extraction.set_attribution(dest, config.EMBEDDED_ATTRIBUTION)
+    try:
+        archive.check_tiles(dest)
+    except archive.DamagedTile:
+        dest.unlink(missing_ok=True)
+        raise
+    return summary
+
+
 def _extract_with_retry(source: str, dest: Path, maxzoom: int, region: Optional[Path]) -> extraction.Estimate:
-    """O recorte, com mais uma tentativa se o `pmtiles extract` falhar e a origem for remota. O runner é novo a cada
-    execução e não guarda o que já foi recortado: sem isto, um tropeço de rede no 26º estado perderia a geração
-    toda. Cada tentativa começa do zero (a `extract` apaga o `.parcial`). Recorte de arquivo local (o pacote leve)
-    não repete: lá a rede não tem culpa, e repetir só atrasaria o erro."""
+    """O recorte, com mais uma tentativa se o `pmtiles extract` falhar ou um tile vier estragado e a origem for remota. O
+    runner é novo a cada execução e não guarda o que já foi recortado: sem isto, um tropeço de rede no 26º estado
+    perderia a geração toda. Cada tentativa começa do zero (a `extract` apaga o `.parcial`). Recorte de arquivo local
+    (o pacote leve) não repete: lá a rede não tem culpa, e repetir só atrasaria o erro."""
     remote = source.startswith(("http://", "https://"))
     attempts = config.CUT_ATTEMPTS if remote else 1
     for attempt in range(1, attempts + 1):
         try:
-            return extraction.extract(source, dest, maxzoom, region)
-        except extraction.ExtractError as e:
+            return _extract(source, dest, maxzoom, region)
+        except (extraction.ExtractError, archive.DamagedTile) as e:
             if attempt == attempts:
                 raise
             reason = str(e).splitlines()[-1][:200]
@@ -103,7 +116,6 @@ def _extract_with_retry(source: str, dest: Path, maxzoom: int, region: Optional[
 def _cut(source: str, dest: Path, maxzoom: int, region: Optional[Path]) -> Dict[str, Any]:
     start = time.monotonic()
     summary = _extract_with_retry(source, dest, maxzoom, region)
-    extraction.set_attribution(dest, config.EMBEDDED_ATTRIBUTION)  # antes de medir: o sha256 é o do arquivo final
     return _record(dest, summary, maxzoom, time.monotonic() - start, by_region=region is not None)
 
 

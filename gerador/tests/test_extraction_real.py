@@ -4,13 +4,15 @@ Sem o binário na versão fixada (CARCARA_PMTILES ou PATH), estes testes são pu
 """
 import math
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import config, extraction, pmtiles_tool, regions  # noqa: E402
+from carcara import archive, config, extraction, pmtiles_tool, regions  # noqa: E402
+from tests import mvt_builder, pmtiles_builder  # noqa: E402
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "bairro.pmtiles"
 
@@ -85,6 +87,38 @@ class RealToolTest(unittest.TestCase):
         truncated.write_bytes(FIXTURE.read_bytes()[:40_000])
         with self.assertRaises(RuntimeError):
             extraction.verify(truncated)
+
+    def test_verify_refuses_entries_past_the_end_of_the_tiles(self):
+        """O arquivo perdeu os últimos mil bytes, e o cabeçalho diz esse tamanho menor: a ferramenta escreve "Invalid:"
+        e termina com código 0."""
+        content = bytearray(FIXTURE.read_bytes()[:-1000])
+        size, = struct.unpack("<Q", content[64:72])
+        content[64:72] = struct.pack("<Q", size - 1000)
+        shorter = self.folder / "encurtado.pmtiles"
+        shorter.write_bytes(content)
+        with self.assertRaises(RuntimeError) as ctx:
+            extraction.verify(shorter)
+        self.assertIn("outside of tile data section", str(ctx.exception))
+
+    def test_verify_accepts_a_changed_tile_and_the_tile_check_does_not(self):
+        """Por que o carcara/archive.py existe: um byte trocado dentro de um tile passa pelo `pmtiles verify`."""
+        content = bytearray(FIXTURE.read_bytes())
+        content[struct.unpack("<Q", content[56:64])[0] + 20_000] ^= 0x01
+        changed = self.folder / "trocado.pmtiles"
+        changed.write_bytes(content)
+        extraction.verify(changed)
+        with self.assertRaises(archive.DamagedTile):
+            archive.check_tiles(changed)
+
+    def test_the_tool_accepts_the_archives_the_tests_build(self):
+        # O tests/pmtiles_builder.py segue o formato de verdade, com e sem folhas de diretório.
+        first = pmtiles_builder.tile_id(2)
+        tiles = {first + i: mvt_builder.tile({"roads": i % 5 + 1}) for i in range(16)}
+        for leaf_size in (None, 3):
+            built = self.folder / "montado.pmtiles"
+            built.write_bytes(pmtiles_builder.archive(tiles, 2, 2, leaf_size))
+            extraction.verify(built)
+            self.assertEqual((16, 5), (extraction.header(built).addressed_tiles, archive.check_tiles(built)))
 
     def test_header_of_something_else_is_an_error(self):
         other = self.folder / "texto.pmtiles"
