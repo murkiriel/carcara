@@ -22,6 +22,7 @@ que ainda dependem de medição estão em [`PENDENCIAS.md`](../gerador/PENDENCIA
 | D12 | Geração toda semana, no domingo, com 12 gerações nas releases, aviso de falha por issue e `LICENCA-DADOS.txt` em cada release, como no Andorinha | Decidida pelo dono (2026-11-09) |
 | D13 | O `bbox` do catálogo fica `[lat_min, lon_min, lat_max, lon_max]`, latitude primeiro, em WGS84, e a ordem é declarada nos documentos | Decidida pelo dono (2026-11-11) |
 | D14 | Só a geração corrente é reproduzível; dependências travadas com hash e actions fixadas por SHA | Decidida pelo dono (2026-11-11) |
+| D15 | Na dúvida, a geração para: dados velhos num build novo, um tile a menos na área, uma camada que some ou um tile que não abre | Proposta (2026-12-28) |
 
 "Confirmada com a etapa A" quer dizer: em 2026-10-01 o dono escolheu a etapa A e mandou executar o desenho
 como está. Os detalhes que dependiam de número (zoom da base, pacote leve, gerações mantidas) foram decididos
@@ -196,6 +197,26 @@ fica para o dia em que for preciso conferir uma geração antiga.
   passar no teste que conta os tiles das 27 UFs.
 
 Os testes dos workflows e do repositório barram quem fugir das duas regras.
+
+## D15: na dúvida, a geração para
+
+Proposta de 2026-12-28, ainda sem confirmação do dono. A geração já parava com um build velho, um pacote que encolheu mais
+de 5% ou uma divisa diferente entre vizinhos. Passa a parar também quando:
+
+- os dados do OpenStreetMap dentro do build têm mais de 5 dias, ou o build vem sem a data deles ou sem uma das nove
+  camadas do esquema (conferido antes de baixar);
+- um recorte sai com menos tiles do que a área tem, um que seja;
+- um tile não abre, depois de uma segunda tentativa do recorte;
+- o tile sobre uma capital não tem nada numa camada que as 27 têm.
+
+**Parar custa pouco:** a geração publicada continua no ar, o disparo seguinte tenta de novo e a issue avisa. **Publicar com
+defeito custa caro:** o pacote é para usar sem internet, e quem o baixou descobre o buraco no meio do caminho.
+
+**Não se espera alarme falso.** Nas 11 gerações publicadas até 2026-12-27, os dados tinham cerca de 5 horas a mais que o
+build e nenhum pacote teve um tile a menos; nas três abertas por dentro (2026-10-06, 2026-11-15 e 2026-12-27), nenhuma
+capital ficou sem uma dessas camadas. Se um dia a Protomaps mudar de propósito (deixar de publicar os tiles vazios do mar,
+por exemplo), a geração para dizendo o que mudou, e afrouxar a conferência é decisão de uma pessoa. Nenhuma das quatro tem
+uma opção para passar por cima, ao contrário da queda (`--accept-drop`).
 
 ## Alternativas descartadas para o projeto como um todo
 
