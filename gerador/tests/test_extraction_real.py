@@ -13,7 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import archive, config, extraction, pmtiles_tool, regions, sources  # noqa: E402
+from carcara import archive, config, extraction, pmtiles_tool, regions, sources, validation  # noqa: E402
 from tests import mvt_builder, pmtiles_builder  # noqa: E402
 from tests.fake_server import FakeServer  # noqa: E402
 
@@ -160,6 +160,12 @@ class RealToolTest(unittest.TestCase):
         self.assertEqual(31557, len(tile))
         self.assertEqual(b"\x1f\x8b", tile[:2])  # gzip, como está no arquivo
         self.assertIsNone(extraction.read_tile(FIXTURE, 15, 0, 0))
+
+    def test_the_real_street_tile_has_the_layers_the_validation_asks_for(self):
+        _, lat, lon = validation.CAPITALS["DF"]  # o arquivo de teste é o quarteirão do centro de Brasília
+        layers = validation.STATE_CONTENT[config.MAX_ZOOM]
+        self.assertIsNone(validation.missing_layers(FIXTURE, lat, lon, config.MAX_ZOOM, layers))
+        self.assertIn("landcover", validation.missing_layers(FIXTURE, lat, lon, config.MAX_ZOOM, ("landcover",)))
 
     def test_extract_of_a_missing_source_leaves_nothing_behind(self):
         dest = self.folder / "nada.pmtiles"

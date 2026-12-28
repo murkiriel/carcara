@@ -20,7 +20,11 @@ DF = box(-48.29, -16.05, -47.31, -15.50)
 GO = box(-53.25, -19.50, -45.91, -12.40).difference(DF)   # Goiás em volta do Distrito Federal
 SP = box(-53.11, -25.31, -44.16, -19.78)                  # não encosta em nenhum dos dois
 POLYGONS = {"DF": DF, "GO": GO, "SP": SP}
-GOOD_TILE = mvt_builder.tile({"roads": 5, "places": 2, "earth": 1})
+GOOD_TILE = mvt_builder.tile({layer: 2 for layer in config.SCHEMA_LAYERS})
+
+
+def tile_without(*layers: str) -> bytes:
+    return mvt_builder.tile({layer: 0 if layer in layers else 2 for layer in config.SCHEMA_LAYERS})
 
 
 def png(width: int, height: int) -> bytes:
@@ -185,12 +189,23 @@ class ContentTest(WorldTest):
         self.assertOneProblem(self.problems(), "conteúdo", "carcara-GO.pmtiles", "Goiânia")
 
     def test_street_tile_without_roads(self):
-        self.tiles[("carcara-DF.pmtiles", *self.capital_tile("DF", 15))] = mvt_builder.tile({"earth": 1, "roads": 0})
+        self.tiles[("carcara-DF.pmtiles", *self.capital_tile("DF", 15))] = tile_without("roads")
         self.assertOneProblem(self.problems(), "conteúdo", "roads", "Brasília")
 
+    def test_street_tile_without_buildings_or_points_of_interest(self):
+        """A trava de queda não vê: no pacote do Amapá, as construções são 1,8% dos bytes, e os pontos de interesse, 1,3%."""
+        self.tiles[("carcara-DF.pmtiles", *self.capital_tile("DF", 15))] = tile_without("buildings", "pois")
+        self.assertOneProblem(self.problems(), "conteúdo", "buildings, pois", "Brasília")
+
     def test_city_tile_without_places(self):
-        self.tiles[("carcara-DF.pmtiles", *self.capital_tile("DF", 12))] = mvt_builder.tile({"roads": 4})
-        self.assertOneProblem(self.problems(), "conteúdo", "places")
+        self.tiles[("carcara-DF.pmtiles", *self.capital_tile("DF", 12))] = tile_without("places")
+        self.assertOneProblem(self.problems(), "conteúdo", "carcara-DF.pmtiles", "places")
+
+    def test_city_tile_without_water(self):
+        for file_name in ("carcara-DF.pmtiles", "carcara-DF-leve.pmtiles"):
+            with self.subTest(file_name):
+                self.tiles = {(file_name, *self.capital_tile("DF", 12)): tile_without("water")}
+                self.assertOneProblem(self.problems(), "conteúdo", f"{file_name},", "water")
 
     def test_tile_that_does_not_decode(self):
         self.tiles[("carcara-DF.pmtiles", *self.capital_tile("DF", 15))] = b"\x1f\x8b\x08\x00lixo"
@@ -201,8 +216,27 @@ class ContentTest(WorldTest):
         self.assertOneProblem(self.problems(), "conteúdo", "carcara-DF-leve.pmtiles")
 
     def test_base_is_checked_too(self):
-        self.tiles[("carcara-base.pmtiles", *self.capital_tile("DF", 9))] = mvt_builder.tile({"earth": 1})
-        self.assertOneProblem(self.problems(), "conteúdo", "carcara-base.pmtiles")
+        self.tiles[("carcara-base.pmtiles", *self.capital_tile("DF", 9))] = tile_without("roads", "places")
+        self.assertOneProblem(self.problems(), "conteúdo", "carcara-base.pmtiles", "Brasília")
+
+    def test_base_is_checked_over_every_capital(self):
+        # A base é do país inteiro: um buraco sobre o Acre não aparece em Brasília.
+        self.tiles[("carcara-base.pmtiles", *self.capital_tile("AC", 9))] = None
+        self.assertOneProblem(self.problems(), "conteúdo", "carcara-base.pmtiles", "Rio Branco")
+
+    def test_base_without_the_land_cover_or_the_borders(self):
+        # As duas camadas só existem nos zooms baixos: a cobertura do solo vai do 0 ao 7.
+        self.tiles[("carcara-base.pmtiles", *self.capital_tile("AM", 6))] = tile_without("landcover", "boundaries")
+        self.assertOneProblem(self.problems(), "conteúdo", "carcara-base.pmtiles", "Manaus", "landcover, boundaries")
+
+    def test_no_layer_of_the_schema_goes_unchecked(self):
+        checked = {layer for kind in (validation.STATE_CONTENT, validation.BASE_CONTENT)
+                   for layers in kind.values() for layer in layers}
+        self.assertEqual(set(config.SCHEMA_LAYERS), checked)
+        for kind, deepest in ((validation.STATE_CONTENT, config.MAX_ZOOM),
+                              (validation.LIGHT_CONTENT, config.LIGHT_MAX_ZOOM),
+                              (validation.BASE_CONTENT, config.BASE_MAX_ZOOM)):
+            self.assertEqual(deepest, max(kind))
 
 
 class BorderTest(WorldTest):

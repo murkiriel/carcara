@@ -5,8 +5,8 @@ Cada trava devolve a lista dos problemas que achou, em frases. Uma geração só
 - estrutura: o `pmtiles verify` aceita cada arquivo;
 - cabeçalho: tiles vetoriais em gzip, do zoom 0 ao zoom do tipo de pacote, "clustered", e a área do arquivo cobre
   a UF (na base, todas as UFs);
-- conteúdo: sobre a capital de cada UF, o tile do zoom mais fundo existe, decodifica e tem vias; o tile do zoom 12
-  tem lugares;
+- conteúdo: sobre a capital de cada UF, os tiles do zoom mais fundo e o da cidade existem, decodificam e têm feições
+  em cada camada que toda capital tem; na base, sobre as 27 capitais (STATE_CONTENT, LIGHT_CONTENT e BASE_CONTENT);
 - divisa: o tile sobre a divisa de cada par de UFs vizinhas é o mesmo, byte a byte, nos dois pacotes;
 - tamanho: nenhum arquivo chega ao limite de um arquivo de release;
 - queda: nenhum pacote perdeu mais que a tolerância de tiles ou de bytes em relação ao catálogo publicado;
@@ -44,8 +44,15 @@ CAPITALS: Dict[str, Tuple[str, float, float]] = {
     "TO": ("Palmas", -10.2491, -48.3243),
 }
 
-# O zoom em que se confere que a cidade tem lugares (nomes): um tile de uns 10 km, que pega a capital e os bairros.
-PLACES_ZOOM = 12
+Content = Dict[int, Tuple[str, ...]]
+# O que cada tipo de pacote tem de ter sobre uma capital: {zoom: camadas com pelo menos uma feição}. São as que as 27
+# capitais tinham, sem exceção, nas gerações de 2026-10-06, 2026-11-15 e 2026-12-27 (o leve, só na última). Ficam de fora
+# as que uma capital pode não ter num zoom, como a água e os lugares no quarteirão do 15. O tile do 12 tem uns 10 km: pega
+# a cidade e os bairros. As camadas dos limites e da cobertura do solo só dá para exigir na base: a segunda acaba no 7.
+_CITY = ("earth", "landuse", "water", "roads", "places")
+STATE_CONTENT: Content = {config.MAX_ZOOM: ("earth", "landuse", "buildings", "roads", "pois"), 12: _CITY}
+LIGHT_CONTENT: Content = {config.LIGHT_MAX_ZOOM: ("earth", "landuse", "roads"), 12: _CITY}
+BASE_CONTENT: Content = {config.BASE_MAX_ZOOM: _CITY, 6: ("landcover", "boundaries", "places")}
 # Os zooms em que o tile de divisa é comparado entre vizinhos.
 BORDER_ZOOMS = (config.MAX_ZOOM, 12)
 # Folga, em graus, para dois polígonos da malha contarem como vizinhos (as divisas coincidem; isto cobre o arredondamento).
@@ -69,15 +76,16 @@ def required_icons(flavor: str) -> List[str]:
     return CORE_ICONS + (POI_ICONS if flavor in POI_FLAVORS else [])
 
 
-def _existing_files(dist: Path, generated: Dict[str, dict]) -> Iterator[Tuple[str, Path, int]]:
-    """(UF ou "base", arquivo, zoom máximo esperado) de cada arquivo de tiles anotado que está no disco."""
+def _existing_files(dist: Path, generated: Dict[str, dict]) -> Iterator[Tuple[str, Path, Content]]:
+    """(UF ou "base", arquivo, o que ele tem de ter) de cada arquivo de tiles anotado que está no disco. O maior zoom do
+    conteúdo exigido é o zoom máximo do arquivo."""
     for name, pack in generated.items():
         full = dist / str(pack["file"])
         if full.is_file():
-            yield name, full, config.BASE_MAX_ZOOM if name == packs.BASE else config.MAX_ZOOM
+            yield name, full, BASE_CONTENT if name == packs.BASE else STATE_CONTENT
         light = pack.get("light")
         if light and (dist / str(light["file"])).is_file():
-            yield name, dist / str(light["file"]), config.LIGHT_MAX_ZOOM
+            yield name, dist / str(light["file"]), LIGHT_CONTENT
 
 
 def check_structure(dist: Path, generated: Dict[str, dict]) -> List[str]:
@@ -104,7 +112,8 @@ def _country_bounds(polygons: Dict[str, Any]) -> Tuple[float, float, float, floa
 
 def check_headers(dist: Path, generated: Dict[str, dict], polygons: Dict[str, Any]) -> List[str]:
     problems = []
-    for name, path, maxzoom in _existing_files(dist, generated):
+    for name, path, content in _existing_files(dist, generated):
+        maxzoom = max(content)
         try:
             header = extraction.header(path)
         except RuntimeError as e:
@@ -140,7 +149,8 @@ def _layers_at(path: Path, lat: float, lon: float, zoom: int) -> Dict[str, int]:
         raise ValueError(f"o tile {zoom}/{x}/{y} não decodifica ({e})") from e
 
 
-def _missing_layers(path: Path, lat: float, lon: float, zoom: int, layers: Tuple[str, ...]) -> Optional[str]:
+def missing_layers(path: Path, lat: float, lon: float, zoom: int, layers: Tuple[str, ...]) -> Optional[str]:
+    """O que falta no tile sobre o ponto (o tile, ou feições numa das camadas), ou None se não falta nada."""
     try:
         found = _layers_at(path, lat, lon, zoom)
     except (ValueError, RuntimeError) as e:
@@ -152,16 +162,13 @@ def _missing_layers(path: Path, lat: float, lon: float, zoom: int, layers: Tuple
 
 def check_content(dist: Path, generated: Dict[str, dict]) -> List[str]:
     problems = []
-    for name, path, maxzoom in _existing_files(dist, generated):
-        capital, lat, lon = CAPITALS["DF" if name == packs.BASE else name]
-        # No zoom mais fundo do pacote, as vias; no zoom da cidade, os lugares. A base só vai até um zoom de visão
-        # geral, onde um tile só tem as duas coisas.
-        wanted = [(maxzoom, ("roads", "places"))] if name == packs.BASE else [(maxzoom, ("roads",)),
-                                                                              (PLACES_ZOOM, ("places",))]
-        for zoom, layers in wanted:
-            problem = _missing_layers(path, lat, lon, zoom, layers)
-            if problem:
-                problems.append(f"trava conteúdo: {path.name}, sobre {capital}: {problem}")
+    for name, path, content in _existing_files(dist, generated):
+        for state in CAPITALS if name == packs.BASE else [name]:
+            capital, lat, lon = CAPITALS[state]
+            for zoom, layers in content.items():
+                problem = missing_layers(path, lat, lon, zoom, layers)
+                if problem:
+                    problems.append(f"trava conteúdo: {path.name}, sobre {capital}: {problem}")
     return problems
 
 
