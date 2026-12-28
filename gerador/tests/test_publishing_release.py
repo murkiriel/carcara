@@ -117,7 +117,7 @@ class ReleaseTest(unittest.TestCase):
         self.assertNotIn("carcara-base.pmtiles", self.gh.uploads())  # o que já tinha subido não sobe de novo
 
     def test_an_upload_that_fails_is_tried_again(self):
-        """São uns 10 minutos e 57 envios: um que cai não pode jogar fora a geração inteira."""
+        """São uns 10 minutos e 58 envios: um que cai não pode jogar fora a geração inteira."""
         self.gh.fail_upload_of["carcara-DF.pmtiles"] = 2
         self.publish()
         self.assertFalse(self.gh.releases[TAG]["draft"])

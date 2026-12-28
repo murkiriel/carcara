@@ -208,7 +208,26 @@ class PublishGenerationTest(World):
         self.publish()
         release = self.gh.releases[TAG]
         self.assertFalse(release["draft"])
-        self.assertEqual(57, len(release["assets"]))  # os 56 do catálogo e o LICENCA-DADOS.txt
+        self.assertEqual(58, len(release["assets"]))  # os 56 do catálogo, o LICENCA-DADOS.txt e o próprio catálogo
+
+    def test_the_catalog_goes_up_last_and_is_the_one_of_the_repository(self):
+        """É o que o contrato comum promete (docs/CATALOGO.md): quem guarda uma geração leva junto o índice dela, que a
+        raiz do repositório troca toda semana."""
+        self.publish()
+        written = (self.repo / "catalogo.json").read_bytes()
+        self.assertEqual((len(written), hashlib.sha256(written).hexdigest()),
+                         self.gh.releases[TAG]["assets"]["catalogo.json"])
+        self.assertEqual("catalogo.json", self.gh.uploads()[-1])
+
+    def test_a_resumed_draft_does_not_keep_the_catalog_of_the_other_attempt(self):
+        self.gh.fail_upload_of["catalogo.json"] = 3
+        with self.assertRaises(publishing.GhError):
+            self.publish()
+        self.gh.releases[TAG]["assets"]["catalogo.json"] = (len((self.dist / "catalogo.json").read_bytes()), "0" * 64)
+        self.gh.commands.clear()
+        self.publish()
+        self.assertEqual(["catalogo.json"], self.gh.uploads())  # os pacotes são os mesmos; o catálogo tem outra hora
+        self.assertFalse(self.gh.releases[TAG]["draft"])
 
     def test_license_file_goes_up_beside_the_packages(self):
         """Como no Andorinha: quem baixa só os arquivos da release recebe a licença e a atribuição."""
@@ -356,6 +375,7 @@ class PublishGenerationTest(World):
         self.gh.commands.clear()
         self.log.clear()
         (self.repo / "catalogo.json").unlink()
+        self.cat["built_at"] = "2026-10-01T23:40:00Z"  # gerada de novo do mesmo build: só a hora muda
         self.publish()
         self.assertEqual([], [c for c in self.gh.commands if c[1] in ("create", "upload", "edit")])  # nada mexido
         self.assertTrue(any("já estava publicada" in line for line in self.log), self.log)

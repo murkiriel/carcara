@@ -222,7 +222,7 @@ no ar, qualquer um dos dois deixaria a publicação pela metade, e uma release n
 1. Criar a release em rascunho, com a etiqueta `build_id`. Um rascunho é retomado. Uma release já publicada com essa
    etiqueta e **os mesmos arquivos** (tamanho e sha256 do catálogo novo: a publicação anterior caiu entre a release e
    o push do catálogo) é aproveitada, e o fluxo segue direto para o passo 5; se qualquer arquivo difere, barra tudo.
-2. Enviar os 56 arquivos. O que já está na release com o tamanho e o sha256 certos não sobe de novo. Um envio que cai
+2. Enviar os 56 arquivos, o `LICENCA-DADOS.txt` e, por último, o próprio `catalogo.json`. O que já está na release com o tamanho e o sha256 certos não sobe de novo. Um envio que cai
    ou passa de 20 minutos (`UPLOAD_TIMEOUT`) é tentado de novo, três vezes ao todo, substituindo o que tiver ficado pela
    metade; ler e publicar a release também. Só criar a release não se repete: a resposta que se perde deixaria duas.
 3. Conferir na release o tamanho e o sha256 de cada arquivo, pelo que o GitHub informa (`digest`). Se o GitHub

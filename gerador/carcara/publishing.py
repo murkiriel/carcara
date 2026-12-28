@@ -112,9 +112,11 @@ def release_state(gh: Gh, tag: str) -> Tuple[str, Dict[str, Tuple[int, Optional[
     return ("rascunho" if data.get("isDraft") else "publicada"), assets
 
 
-def publish_release(gh: Gh, tag: str, files: List[Tuple[Path, str]], title: str, notes: str) -> bool:
-    """Cria (ou retoma) o rascunho, sobe o que falta e publica. `files` = [(arquivo, sha256 esperado)].
-    Devolve True se a release JÁ estava publicada com exatamente estes arquivos (nada foi subido: quem chama segue
+def publish_release(gh: Gh, tag: str, files: List[Tuple[Path, str]], title: str, notes: str,
+                    catalog_file: Optional[Path] = None) -> bool:
+    """Cria (ou retoma) o rascunho, sobe o que falta e publica. `files` = [(arquivo, sha256 esperado)]; o
+    `catalog_file` sobe depois deles, mas não conta para dizer se uma release publicada é a mesma: refeito do mesmo
+    build, ele muda só na hora da geração. Devolve True se a release JÁ estava publicada com exatamente estes arquivos (nada foi subido: quem chama segue
     para o catálogo). Levanta ReleaseAlreadyPublished (publicada, mas com arquivos diferentes) ou GhError; enquanto
     algo não conferir, a release continua rascunho."""
     state, assets = release_state(gh, tag)
@@ -126,6 +128,8 @@ def publish_release(gh: Gh, tag: str, files: List[Tuple[Path, str]], title: str,
                                           f"{' e outros' if len(different) > 5 else ''}; gere de novo (outro "
                                           "build_id) ou apague-a antes")
         return True
+    if catalog_file is not None:
+        files = [*files, (catalog_file, file_hash(catalog_file))]
     if state == "inexistente":
         _run(gh, ["release", "create", tag, "--draft", "--title", title, "--notes", notes])
         assets = {}
@@ -369,8 +373,8 @@ def push_with_retry(git: Git, branch: str, log: Callable[[str], None] = print, r
 
 def publish_generation(cat: dict, dist: Path, repo: Path, gh: Gh, git: Git, commit: bool, push: bool, keep: int,
                        log: Callable[[str], None] = print) -> None:
-    """Sobe a release da geração `cat` (os arquivos do catálogo e, por último, o LICENCA-DADOS.txt, gravado em
-    `dist`), e só então grava o catálogo e as tabelas do README em `repo`; com `commit`, faz o commit só desses dois
+    """Sobe a release da geração `cat` (os arquivos do catálogo e, por último, o LICENCA-DADOS.txt e o próprio
+    catálogo, gravados em `dist`), e só então grava o catálogo e as tabelas do README em `repo`; com `commit`, faz o commit só desses dois
     arquivos; com `push`, envia e apaga as releases antigas. Lança NotReady, sem subir nada, se o catálogo não teria
     como ser enviado ou se o README não tem como recebê-lo."""
     tag = cat["build_id"]
@@ -389,11 +393,12 @@ def publish_generation(cat: dict, dist: Path, repo: Path, gh: Gh, git: Git, comm
     license_path.write_text(license_text(cat), encoding="utf-8", newline="\n")
     uploads = [(dist / entry["file"], entry["sha256"]) for entry in files(cat)]
     uploads.append((license_path, file_hash(license_path)))
-    if publish_release(gh, tag, uploads, f"Carcará {tag}", release_notes(cat)):
+    catalog.save(cat, dist / ROOT_FILES[0])
+    if publish_release(gh, tag, uploads, f"Carcará {tag}", release_notes(cat), dist / ROOT_FILES[0]):
         log(f"Release {tag} já estava publicada, com os mesmos {len(uploads) - 1} arquivos e o {LICENSE_FILE}: "
             "segue para o catálogo.")
     else:
-        log(f"Release {tag} publicada com {len(uploads) - 1} arquivos e o {LICENSE_FILE}.")
+        log(f"Release {tag} publicada com {len(uploads) - 1} arquivos, o {LICENSE_FILE} e o {ROOT_FILES[0]}.")
 
     catalog.save(cat, repo / ROOT_FILES[0])
     readme.write_text(readme_text, encoding="utf-8")
