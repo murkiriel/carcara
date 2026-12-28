@@ -35,6 +35,9 @@ STALE_DAYS = 9
 # (gerador/FONTES.md, "Agendamento do GitHub"). Commit conta como atividade, também o do robô.
 IDLE_DAYS = 60
 
+# O autor das issues dos avisos, como o gh o escreve: o robô do Actions. Um login de pessoa não tem barra.
+ROBOT = "app/github-actions"
+
 Gh = Callable[[Sequence[str]], Tuple[int, str, str]]
 
 
@@ -132,11 +135,11 @@ def stale_outcome(status: str, built_at: Optional[str], now: datetime,
 
 
 def open_issue(gh: Gh, title: str = TITLE) -> Optional[Dict[str, Any]]:
-    """A issue aberta com o título exato (`number` e `updatedAt`), ou None. A lista, e não a busca, que demora a ver
-    issue nova."""
+    """A issue aberta pelo robô com o título exato (`number` e `updatedAt`), ou None. O repositório é público: uma issue
+    de outra pessoa com o mesmo título calaria o aviso. A lista, e não a busca, que demora a ver issue nova."""
     issues = json.loads(_run(gh, ["issue", "list", "--state", "open", "--limit", "200",
-                                  "--json", "number,title,updatedAt"]))
-    found = [i for i in issues if i.get("title") == title]
+                                  "--json", "number,title,updatedAt,author"]))
+    found = [i for i in issues if i.get("title") == title and (i.get("author") or {}).get("login") == ROBOT]
     return min(found, key=lambda i: i["number"]) if found else None
 
 

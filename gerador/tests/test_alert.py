@@ -37,9 +37,11 @@ class FakeGh:
         self.commands = []
         self.fixed_error = None  # (código, stderr) para qualquer comando
 
-    def add(self, title, state="OPEN"):
+    def add(self, title, state="OPEN", author="app/github-actions"):
+        """Uma issue de `author`: o robô do Actions, como o gh o escreve, ou o login de uma pessoa."""
         number = len(self.issues) + 1
-        self.issues[number] = {"title": title, "state": state, "body": "", "comments": [], "updatedAt": self.stamp()}
+        self.issues[number] = {"title": title, "state": state, "body": "", "comments": [], "updatedAt": self.stamp(),
+                               "author": {"login": author, "is_bot": author.startswith("app/")}}
         return number
 
     def stamp(self):
@@ -145,6 +147,15 @@ class SyncTest(unittest.TestCase):
         self.assertEqual("aberta", self.sync("falhou"))
         self.assertEqual([], self.gh.issues[other]["comments"])
         self.assertEqual(2, len(self.open_ones()))
+
+    def test_an_issue_with_the_same_title_opened_by_someone_else_is_left_alone(self):
+        """O repositório é público: qualquer pessoa pode abrir uma issue com este título, e fechá-la quando quiser."""
+        other = self.gh.add(alert.TITLE, author="visitante")
+        self.assertEqual("nada", self.sync("ok"))
+        self.assertEqual("aberta", self.sync("falhou"))
+        self.assertEqual("comentada", self.sync("falhou"))
+        self.assertEqual("fechada", self.sync("ok"))
+        self.assertEqual(("OPEN", []), (self.gh.issues[other]["state"], self.gh.issues[other]["comments"]))
 
     def test_gh_error_shows_what_gh_said(self):
         self.gh.fixed_error = (1, "HTTP 403: Resource not accessible by integration")
@@ -296,6 +307,17 @@ class WatchTest(unittest.TestCase):
     def test_a_missing_catalog_opens_the_issue_on_the_same_day(self):
         self.catalog.unlink()
         self.assertEqual({1: "aberta"}, self.every_day(1, 1))
+
+    def test_someone_else_cannot_silence_the_watch(self):
+        """Uma issue alheia com o título do vigia, aberta no dia em que a publicação para e com um comentário por dia, faria
+        cada conferência dizer "avisada há pouco"."""
+        self.every_day(1, 8)
+        other = self.gh.add("Publicação parada", author="visitante")
+        for n in range(9, 20):
+            self.gh.issues[other]["updatedAt"] = (BUILT + timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            self.every_day(n, n)
+        self.assertEqual([], self.gh.issues[other]["comments"])
+        self.assertEqual("app/github-actions", self.gh.issues[2]["author"]["login"])
 
     def test_does_not_touch_the_generation_issue(self):
         other = self.gh.add("Geração falhando")

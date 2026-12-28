@@ -180,7 +180,8 @@ workflow a consulta por `scripts/due.py`.
   cancelado (é como termina o job que passa do `timeout-minutes`, e o aviso não saía até 2026-12-26), abre a issue
   "Geração falhando", com o link do run; cada falha seguinte comenta nela em vez de abrir outra, e a primeira geração
   que dá certo a fecha (`scripts/alert.py`, lógica em `carcara/alert.py`). Só tem permissão de ler o repositório e
-  mexer em issues. Disparo à mão não avisa: quem disparou já está olhando.
+  mexer em issues. Disparo à mão não avisa: quem disparou já está olhando. As duas issues, esta e a do vigia, só contam
+  se foi o próprio robô que as abriu: num repositório público, qualquer pessoa pode abrir uma com o mesmo título.
 
 - O token do run só lê o repositório. Escreve nele apenas o job `generate`, e nas issues, só o `alert` e o `vigia`, cada
   um com a permissão declarada no próprio job. Só o checkout do `generate`, que faz o push do catálogo, deixa o token no
