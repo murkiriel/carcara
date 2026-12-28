@@ -207,7 +207,7 @@ carcara/
 │   │   ├── catalog.py        monta o catalogo.json e a tabela do README
 │   │   ├── publishing.py     release em rascunho, envio, publicação, limpeza das antigas
 │   │   ├── schedule.py       a regra do domingo; sem geração publicada, não gera
-│   │   ├── alert.py          as issues "Geração falhando" e "Publicação parada"
+│   │   ├── alert.py          as issues dos avisos: geração falhando, parada, release diferente
 │   │   └── run_record.py     tempos e uso de máquina da geração
 │   ├── scripts/
 │   │   ├── install_pmtiles.py   instala a ferramenta, com o sha256 conferido
@@ -215,7 +215,7 @@ carcara/
 │   │   ├── publish.py           linha de comando da publicação
 │   │   ├── due.py               diz ao workflow se está na hora de gerar
 │   │   ├── alert.py             abre, comenta ou fecha a issue de falha
-│   │   └── watch.py             o mesmo para a issue da geração publicada velha demais
+│   │   └── watch.py             o mesmo para a geração publicada: velha demais ou sem algum arquivo
 │   ├── licencas/             textos de licença que vão dentro do pacote de recursos
 │   ├── tests/
 │   └── data/                 fora do git: downloads, pacotes, medições, a ferramenta
@@ -224,7 +224,7 @@ carcara/
     └── workflows/
         ├── gerar.yml         geração agendada e à mão
         ├── testes.yml        testes do gerador e conferência dos estilos gerados
-        └── vigia.yml         confere todo dia a idade da geração publicada
+        └── vigia.yml         confere todo dia a idade e os arquivos da geração publicada
 ```
 
 Tudo o que está acima existe no repositório, menos `gerador/data/`, que fica fora do git. Desde 2026-10-05

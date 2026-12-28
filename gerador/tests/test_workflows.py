@@ -311,8 +311,8 @@ class FailureAlertTest(unittest.TestCase):
 
 
 class WatchWorkflowTest(unittest.TestCase):
-    """O vigia da idade da geração publicada: a issue "Publicação parada". A lógica fica em scripts/watch.py (testada,
-    com datas falsas, em test_alert.py); aqui, só a ligação."""
+    """O vigia da geração publicada: as issues "Publicação parada" e "Release diferente do catálogo". A lógica fica em
+    scripts/watch.py (testada, com datas e releases falsas, em test_alert.py); aqui, só a ligação."""
 
     def setUp(self):
         self.text = workflows()["vigia.yml"]

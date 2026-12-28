@@ -180,13 +180,13 @@ workflow a consulta por `scripts/due.py`.
   cancelado (é como termina o job que passa do `timeout-minutes`, e o aviso não saía até 2026-12-26), abre a issue
   "Geração falhando", com o link do run; cada falha seguinte comenta nela em vez de abrir outra, e a primeira geração
   que dá certo a fecha (`scripts/alert.py`, lógica em `carcara/alert.py`). Só tem permissão de ler o repositório e
-  mexer em issues. Disparo à mão não avisa: quem disparou já está olhando. As duas issues, esta e a do vigia, só contam
-  se foi o próprio robô que as abriu: num repositório público, qualquer pessoa pode abrir uma com o mesmo título.
+  mexer em issues. Disparo à mão não avisa: quem disparou já está olhando. As issues dos avisos, esta e as do vigia, só
+  contam se foi o próprio robô que as abriu: num repositório público, qualquer pessoa pode abrir uma com o mesmo título.
 - O token do run só lê o repositório. Escreve nele apenas o job `generate`, e nas issues, só o `alert` e o `vigia`, cada
   um com a permissão declarada no próprio job. Só o checkout do `generate`, que faz o push do catálogo, deixa o token no
   disco do executor. Todo job tem limite de tempo. Os testes de `test_workflows.py` cobram os três.
 
-### Vigia: a publicação que para em silêncio
+### Vigia: a publicação que para ou se estraga em silêncio
 
 O job `alert` só fala quando o `gerar` roda. Se o workflow for desligado, se o arquivo dele tiver um erro, se o
 agendamento não disparar ou se a regra da data errar, nada falha e a geração publicada só envelhece. Para isso existe o
@@ -198,8 +198,12 @@ workflow `vigia.yml`, separado, todo dia às 20:43 UTC (17:43 em Brasília):
 - enquanto seguir parada, comenta na issue uma vez por semana; quando sai uma geração nova, comenta e fecha;
 - sem `catalogo.json`, ou com um que não dá para ler, também abre: nesses casos o agendamento não gera, e no primeiro ele
   nem fica vermelho;
-- a linha de comando é `scripts/watch.py`, com a lógica em `carcara/alert.py`, a mesma da outra issue. Só tem permissão
-  de ler o repositório e mexer em issues, com o token que o próprio Actions dá.
+- confere também se a release do catálogo está no ar com os 56 arquivos que ele cita, do tamanho e com o sha256 que ele
+  diz, pelo que o GitHub informa (nada é baixado). A publicação já confere isso, mas só na hora: um arquivo apagado ou
+  trocado depois só apareceria para quem tentasse baixar aquele estado. Abre a issue "Release diferente do catálogo", com
+  os arquivos e o conserto, no mesmo ritmo da outra. Se o GitHub não responder, o job fica vermelho e nenhuma issue abre;
+- a linha de comando é `scripts/watch.py`, com a lógica em `carcara/alert.py`, a mesma da "Geração falhando". Só tem
+  permissão de ler o repositório e mexer em issues, com o token que o próprio Actions dá.
 
 **O desligamento dos 60 dias.** Num repositório público sem atividade por 60 dias, o GitHub desliga todos os
 agendamentos, inclusive o do vigia. Cada geração publicada é um commit do robô, e commit conta como atividade

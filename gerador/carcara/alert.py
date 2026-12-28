@@ -1,11 +1,11 @@
 """Avisos em issues fixas do repositório: "Geração falhando" e "Publicação parada", como no Andorinha, no Sabiá e no
-Pardal.
+Pardal, e "Release diferente do catálogo".
 
 De 2026-11-04 a 2026-11-09, as gerações agendadas falharam duas vezes por dia (a API do IBGE não respondia ao
 Actions) sem ninguém saber: o GitHub só manda e-mail para quem editou o cron por último, e só com as notificações de
 Actions ligadas. Uma issue notifica quem acompanha o repositório e fica visível na página dele.
 
-O mesmo desenho para as duas: falhou, abre a issue (ou comenta nela, se já estiver aberta), com o link da execução; deu
+O mesmo desenho para todas: falhou, abre a issue (ou comenta nela, se já estiver aberta), com o link da execução; deu
 certo, comenta e fecha, se estiver aberta; não houve o que conferir, não faz nada, nem consulta o GitHub.
 - "Geração falhando": o job `alert` do workflow gerar chama scripts/alert.py no fim de toda execução agendada. Falhou
   quando o interval ou o generate falhou ou foi cancelado (passar do tempo); passou quando a geração gerou e publicou.
@@ -13,6 +13,8 @@ certo, comenta e fecha, se estiver aberta; não houve o que conferir, não faz n
   (`built_at` do catalogo.json) tem mais de `STALE_DAYS` dias. Pega o silêncio, que a outra não vê: o gerar desligado,
   o agendamento que não dispara, o interval que diz "ainda não" por engano. Fica fora do gerar porque um aviso que
   roda dentro dele cala junto com ele.
+- "Release diferente do catálogo": também do vigia. A publicação confere cada arquivo antes de a release ir ao ar;
+  depois disso, um que fosse apagado ou trocado só apareceria para quem tentasse baixar aquele estado.
 
 Só a stdlib, o config e o schedule: os jobs rodam no python3 da máquina, sem instalar as dependências do gerador.
 """
@@ -95,6 +97,22 @@ STALE = Notice(
     "A publicação voltou em {when}: {detail} ({run_url})",
     quiet=timedelta(days=6, hours=12))  # uma vez por semana, com folga para o agendamento que atrasa
 
+BROKEN = Notice(
+    "Release diferente do catálogo",
+    "Em {when}, {detail}\n\n"
+    "O `catalogo.json` publicado aponta para esses arquivos: quem baixa um deles recebe um erro, ou um arquivo que não "
+    "passa na conferência do sha256. O projeto não mexe numa release depois de publicada, e a limpeza das antigas nunca "
+    "apaga a do catálogo: o que mudou, mudou por fora.\n\n"
+    "O conserto é publicar uma geração nova: o botão \"Run workflow\" do [gerar](" + config.REPOSITORY_URL
+    + "/actions/workflows/gerar.yml), com \"publish\" marcado. Se ele disser \"nada novo\", o build da Protomaps ainda "
+    "é o da geração publicada: repetir no dia seguinte. Sem fazer nada, a geração de domingo conserta.\n\n"
+    "Execução que conferiu: {run_url}\n\n"
+    "A conferência é diária: enquanto seguir assim, comenta aqui uma vez por semana, e fecha esta issue sozinha quando "
+    "a release e o catálogo voltarem a bater.",
+    "Segue assim em {when}: {detail} ({run_url})",
+    "Voltou a bater em {when}: {detail} ({run_url})",
+    quiet=STALE.quiet)
+
 TITLE = GENERATION.title
 
 
@@ -132,6 +150,35 @@ def stale_outcome(status: str, built_at: Optional[str], now: datetime,
         problem += (f" Sem nenhum commit no repositório até {off} ({IDLE_DAYS} dias depois do último), o GitHub "
                     "desliga todos os agendamentos, inclusive o desta conferência, e aí nada mais avisa.")
     return "falhou", problem
+
+
+def _is_there(asset: Optional[Dict[str, Any]], file: Dict[str, Any]) -> bool:
+    """O anexo da release é o arquivo do catálogo? Um de que o GitHub não diga o sha256 é comparado só pelo tamanho."""
+    digest = "sha256:" + file["sha256"]
+    return asset is not None and asset["size"] == file["bytes"] and (asset.get("digest") or digest) == digest
+
+
+def release_outcome(gh: Gh, catalog: Dict[str, Any]) -> Tuple[str, str]:
+    """('falhou' ou 'ok', detalhe) para a release do catálogo publicado: ela está no ar com todo arquivo para o qual ele
+    aponta, do tamanho e com o sha256 que ele diz? Lança AlertError se o GitHub não responde: não saber não é motivo
+    para uma issue."""
+    tag, files = catalog["build_id"], catalog["contract"]["files"]
+    try:
+        release = json.loads(_run(gh, ["release", "view", tag, "--json", "isDraft,assets"]))
+    except AlertError as e:
+        if "release not found" not in str(e):
+            raise
+        release = None
+    if release is None or release["isDraft"]:
+        return "falhou", f"a release {tag}, a do catálogo publicado, não está no ar."
+    assets = {asset["name"]: asset for asset in release["assets"]}
+    names = [(file["url"].rsplit("/", 1)[-1], file) for file in files]
+    wrong = [name for name, file in names if not _is_there(assets.get(name), file)]
+    if wrong:
+        others = f" e outros {len(wrong) - 5}" if len(wrong) > 5 else ""
+        return "falhou", (f"a release {tag}, a do catálogo publicado, está sem {', '.join(wrong[:5])}{others}, ou com "
+                          "outro conteúdo no lugar.")
+    return "ok", f"a release {tag} tem os {len(files)} arquivos do catálogo, do tamanho e com o sha256 que ele diz"
 
 
 def open_issue(gh: Gh, title: str = TITLE) -> Optional[Dict[str, Any]]:

@@ -1,6 +1,6 @@
 """Os avisos em issues fixas, abertas, comentadas e fechadas pelos workflows: "Geração falhando", da geração agendada
-que falhou, e "Publicação parada", do vigia da idade da geração publicada, este com datas falsas. Nenhum teste chama o
-`gh` de verdade."""
+que falhou, e as duas do vigia, "Publicação parada" e "Release diferente do catálogo", com datas e releases falsas.
+Nenhum teste chama o `gh` de verdade."""
 import importlib.util
 import io
 import json
@@ -29,13 +29,16 @@ def load_script(name):
 
 
 class FakeGh:
-    """Imita o `gh issue list/create/comment/close` usado pelos avisos. `now` é o relógio do "GitHub"."""
+    """Imita o `gh issue list/create/comment/close` e o `gh release view` usados pelos avisos. `now` é o relógio do
+    "GitHub"."""
 
     def __init__(self, now=NOW):
         self.now = now
         self.issues = {}  # número -> {"title", "state", "body", "comments", "updatedAt"}
+        self.releases = {}  # etiqueta -> {"isDraft", "assets"}, como o gh as mostra
         self.commands = []
         self.fixed_error = None  # (código, stderr) para qualquer comando
+        self.release_error = None  # o mesmo, só para o `release view`
 
     def add(self, title, state="OPEN", author="app/github-actions"):
         """Uma issue de `author`: o robô do Actions, como o gh o escreve, ou o login de uma pessoa."""
@@ -55,6 +58,13 @@ class FakeGh:
         if self.fixed_error:
             return self.fixed_error[0], "", self.fixed_error[1]
         action = args[1]
+        if args[0] == "release":
+            if self.release_error:
+                return self.release_error[0], "", self.release_error[1]
+            if action != "view" or args[2] not in self.releases:
+                return 1, "", "release not found\n"
+            fields = self.value(args, "--json").split(",")
+            return 0, json.dumps({field: self.releases[args[2]][field] for field in fields}), ""
         if action == "list":
             state = self.value(args, "--state").upper()
             fields = self.value(args, "--json").split(",")
@@ -239,8 +249,18 @@ class WatchTest(unittest.TestCase):
         self.publish(BUILT)
 
     def publish(self, moment):
+        """Uma geração no ar: o catálogo na raiz e a release dele, com os mesmos arquivos e mais um que ele não cita."""
         self.commit = moment
-        self.catalog.write_text(json.dumps({"built_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ")}), encoding="utf-8")
+        self.tag = f"{moment:%Y-%m-%d}-0a1b2c3d"
+        names = ["carcara-base.pmtiles", "carcara-GO.pmtiles", "carcara-GO-leve.pmtiles", "carcara-recursos.tar.gz"]
+        files = [{"url": f"https://github.com/x/y/releases/download/{self.tag}/{name}", "bytes": 1000 + n,
+                  "sha256": f"{n:064x}"} for n, name in enumerate(names)]
+        self.catalog.write_text(json.dumps({"build_id": self.tag, "built_at": moment.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                                            "contract": {"files": files}}), encoding="utf-8")
+        self.assets = [{"name": name, "size": f["bytes"], "digest": f"sha256:{f['sha256']}", "state": "uploaded"}
+                       for name, f in zip(names, files)]
+        self.assets.append({"name": "LICENCA-DADOS.txt", "size": 5, "digest": "sha256:" + "f" * 64})
+        self.gh.releases[self.tag] = {"isDraft": False, "assets": self.assets}
 
     def watch(self, now):
         self.gh.now = now
@@ -318,6 +338,70 @@ class WatchTest(unittest.TestCase):
             self.every_day(n, n)
         self.assertEqual([], self.gh.issues[other]["comments"])
         self.assertEqual("app/github-actions", self.gh.issues[2]["author"]["login"])
+
+    def titles(self, state="OPEN"):
+        return [i["title"] for i in self.gh.issues.values() if i["state"] == state]
+
+    def test_a_file_that_left_the_release_is_noticed_on_the_same_day(self):
+        """O catálogo segue apontando para ele: sem isto, só quem tentasse baixar aquele estado descobriria."""
+        lost = self.assets.pop(1)
+        self.assertEqual({1: "aberta"}, self.every_day(1, 6))  # aberta uma vez, e nos outros dias só confere
+        [issue] = self.gh.issues.values()
+        self.assertEqual("Release diferente do catálogo", issue["title"])
+        for text in (self.tag, "carcara-GO.pmtiles", RUN, "Run workflow", "actions/workflows/gerar.yml"):
+            self.assertIn(text, issue["body"])
+        self.assertNotIn("carcara-base.pmtiles", issue["body"])
+        self.assertEqual([], issue["comments"])
+        self.assets.append(lost)
+        self.assertEqual({7: "fechada"}, self.every_day(7, 8))
+
+    def test_a_file_with_other_content_is_noticed(self):
+        for changed in ({"size": 7}, {"digest": "sha256:" + "0" * 63 + "9"}):
+            with self.subTest(changed):
+                self.gh.issues.clear()
+                original = dict(self.assets[2])
+                self.assets[2].update(changed)
+                self.assertEqual({1: "aberta"}, self.every_day(1, 1))
+                self.assertIn("carcara-GO-leve.pmtiles", self.gh.issues[1]["body"])
+                self.assets[2].update(original)
+
+    def test_a_release_that_is_gone_or_went_back_to_draft_is_noticed(self):
+        for state, releases in (("apagada", {}), ("rascunho", {self.tag: {"isDraft": True, "assets": self.assets}})):
+            with self.subTest(state):
+                self.gh.issues.clear()
+                self.gh.releases = releases
+                self.assertEqual({1: "aberta"}, self.every_day(1, 1))
+                self.assertIn(f"a release {self.tag}, a do catálogo publicado, não está no ar", self.gh.issues[1]["body"])
+
+    def test_many_files_missing_do_not_make_a_long_message(self):
+        self.assets.clear()
+        catalog = json.loads(self.catalog.read_text(encoding="utf-8"))
+        catalog["contract"]["files"] *= 14
+        self.assertIn("carcara-GO.pmtiles", alert.release_outcome(self.gh, catalog)[1])
+        self.assertIn("e outros 51", alert.release_outcome(self.gh, catalog)[1])
+
+    def test_without_the_digest_the_size_is_what_can_be_compared(self):
+        for asset in self.assets:
+            asset["digest"] = None
+        self.assertEqual({}, self.every_day(1, 1))
+        self.assets[0]["size"] += 1
+        self.assertEqual({1: "aberta"}, self.every_day(1, 1))
+
+    def test_no_answer_from_github_is_not_a_broken_release(self):
+        """O job fica vermelho e o dia seguinte confere de novo; a idade já foi conferida antes."""
+        self.gh.release_error = (1, "HTTP 502: Bad Gateway (https://api.github.com/)")
+        with self.assertRaises(alert.AlertError):
+            self.watch(BUILT + timedelta(days=10))
+        self.assertEqual(["Publicação parada"], self.titles())
+
+    def test_without_a_readable_catalog_there_is_only_the_other_issue(self):
+        self.gh.releases.clear()
+        for text in ("{", "[]", '{"built_at": 5}'):
+            with self.subTest(text):
+                self.gh.issues.clear()
+                self.catalog.write_text(text, encoding="utf-8")
+                self.every_day(1, 1)
+                self.assertEqual(["Publicação parada"], self.titles())
 
     def test_does_not_touch_the_generation_issue(self):
         other = self.gh.add("Geração falhando")

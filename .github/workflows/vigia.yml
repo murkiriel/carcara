@@ -2,6 +2,9 @@
 # ela passa de 9 dias. A geração é semanal: o silêncio aparece entre o 9º e o 10º dia. A issue ganha um comentário por
 # semana enquanto a publicação seguir parada, e fecha sozinha quando sai uma geração nova (scripts/watch.py).
 #
+# Confere também se a release do catálogo tem todo arquivo que ele cita, do tamanho e com o sha256 que ele diz. Se não,
+# a issue é outra, "Release diferente do catálogo", com o mesmo ritmo.
+#
 # Fica fora do gerar de propósito: um aviso dentro dele cala junto quando o gerar está desligado, com erro no arquivo
 # ou sem disparar. Falha de uma geração que rodou é assunto do job alert do gerar (issue "Geração falhando").
 #
@@ -26,7 +29,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      issues: write   # abrir, comentar e fechar a issue
+      issues: write   # abrir, comentar e fechar as issues
     steps:
       # A ponta do main, e não o commit do disparo: um disparo atrasado tem de ver a geração que acabou de sair.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +37,7 @@ jobs:
           ref: main
           persist-credentials: false
 
-      - name: Issue "Publicação parada"
+      - name: Issues "Publicação parada" e "Release diferente do catálogo"
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
