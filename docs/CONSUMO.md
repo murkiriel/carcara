@@ -24,6 +24,7 @@ de Goiás foi comparado pixel a pixel com o do build de origem (ver [`FONTES.md`
   `bbox` de mais de um estado (retângulos se sobrepõem): baixar todos os que contêm o ponto, ou conferir contra o
   polígono se o aplicativo tiver a malha.
 - Para uma rota, juntar os estados cujo `bbox` toca o retângulo da rota.
+- A base cobre o Brasil inteiro em zoom baixo. Sem ela, fora dos estados instalados não há mapa.
 
 **Atenção à ordem: latitude primeiro.** O `bbox` do catálogo é o contrário do GeoJSON (`bbox` como
 `[oeste, sul, leste, norte]`, pontos como `[lon, lat]`) e do cabeçalho do PMTiles (longitude primeiro, como o
@@ -31,7 +32,6 @@ de Goiás foi comparado pixel a pixel com o do build de origem (ver [`FONTES.md`
 `[-16.05, -48.29, -15.5, -47.3]`: latitudes de -16,05 a -15,5 e longitudes de -48,29 a -47,3. Ler na ordem
 do GeoJSON por engano dá um retângulo errado, sem erro nenhum. A ordem é a mesma do catálogo dos tiles de
 roteamento e fica como está (decisão D13, de 2026-11-11, em [`DECISOES.md`](DECISOES.md)).
-- A base cobre o Brasil inteiro em zoom baixo. Sem ela, fora dos estados instalados não há mapa.
 
 ## Ler os tiles
 
@@ -177,6 +177,8 @@ licenças).
   atualizados junto, e os pacotes antigos e novos não devem ser desenhados com o mesmo estilo.
 - **Apagar:** remover o arquivo. Nenhum outro pacote depende dele.
 - As releases guardam as 12 gerações mais recentes (uma por semana). Usar sempre o `release_url` do catálogo.
+- **Guardar uma geração:** o `catalogo.json` da raiz muda toda semana. Baixar junto o que vai na própria release (nas
+  geradas depois de 2026-12-28), que é o índice daqueles arquivos.
 
 ## Crédito
 
