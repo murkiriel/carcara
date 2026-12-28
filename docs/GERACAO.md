@@ -182,6 +182,10 @@ workflow a consulta por `scripts/due.py`.
   que dá certo a fecha (`scripts/alert.py`, lógica em `carcara/alert.py`). Só tem permissão de ler o repositório e
   mexer em issues. Disparo à mão não avisa: quem disparou já está olhando.
 
+- O token do run só lê o repositório. Escreve nele apenas o job `generate`, e nas issues, só o `alert` e o `vigia`, cada
+  um com a permissão declarada no próprio job. Só o checkout do `generate`, que faz o push do catálogo, deixa o token no
+  disco do executor. Todo job tem limite de tempo. Os testes de `test_workflows.py` cobram os três.
+
 ### Vigia: a publicação que para em silêncio
 
 O job `alert` só fala quando o `gerar` roda. Se o workflow for desligado, se o arquivo dele tiver um erro, se o

@@ -17,7 +17,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 jobs:
   age:
@@ -25,11 +24,15 @@ jobs:
     if: github.repository == 'Murkiriel/carcara'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write   # abrir, comentar e fechar a issue
     steps:
       # A ponta do main, e não o commit do disparo: um disparo atrasado tem de ver a geração que acabou de sair.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
 
       - name: Issue "Publicação parada"
         env:

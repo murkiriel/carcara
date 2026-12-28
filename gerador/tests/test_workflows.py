@@ -19,6 +19,13 @@ def code_lines(text: str):
     return [line for line in text.splitlines() if not line.lstrip().startswith("#")]
 
 
+def jobs(text: str):
+    """{job: o trecho dele} de um workflow, sem os comentários."""
+    _, _, body = "\n".join(code_lines(text) + [""]).partition("\njobs:\n")
+    parts = re.split(r"(?m)^  (\w[\w-]*):\n", body)
+    return dict(zip(parts[1::2], parts[2::2]))
+
+
 class RunnerTest(unittest.TestCase):
     def test_there_are_workflows(self):
         self.assertEqual(["gerar.yml", "testes.yml", "vigia.yml"], list(workflows()))
@@ -62,6 +69,55 @@ class RunnerTest(unittest.TestCase):
                 self.assertIn(line, allowed, f"{name}: {line}")
 
 
+class TokenTest(unittest.TestCase):
+    """O token que o Actions dá a cada run: quem pode o quê com ele, em todos os workflows."""
+
+    def test_nothing_can_write_unless_its_job_says_so(self):
+        """Uma permissão no topo vale para todos os jobs: a de escrever no repositório chegava também ao que só lê a data
+        do catálogo e a qualquer job que alguém acrescentasse."""
+        for name, text in workflows().items():
+            top = "\n".join(code_lines(text)).split("\njobs:\n", 1)[0]
+            self.assertRegex(top, r"(?m)^permissions:\n  contents: read$", name)
+            self.assertNotIn("write", top.split("\npermissions:\n", 1)[1], name)
+
+    def test_only_the_generation_job_writes_to_the_repository(self):
+        writers = [(name, job) for name, text in workflows().items() for job, body in jobs(text).items()
+                   if "contents: write" in body]
+        self.assertEqual([("gerar.yml", "generate")], writers)
+
+    def test_only_the_checkout_that_pushes_keeps_the_token(self):
+        """O checkout deixa o token no disco do executor, ao alcance de tudo o que rodar depois dele, inclusive o que vem
+        no pull request de um desconhecido. Só o job que faz o push do catálogo precisa disso."""
+        for name, text in workflows().items():
+            for job, body in jobs(text).items():
+                checkouts = re.findall(r"uses: actions/checkout@[^\n]*\n((?: {8,}[^\n]*\n)*)", body)
+                self.assertEqual(1, len(checkouts), f"{name}: {job}")
+                self.assertEqual((name, job) != ("gerar.yml", "generate"),
+                                 "persist-credentials: false" in checkouts[0], f"{name}: {job}")
+
+    def test_the_token_is_handed_only_to_the_steps_that_use_it(self):
+        for name, text in workflows().items():
+            for job, body in jobs(text).items():
+                before_the_steps = body.split("    steps:\n", 1)[0]
+                self.assertNotIn("github.token", before_the_steps, f"{name}: {job}")
+                self.assertNotIn("secrets.", body, f"{name}: {job}")
+
+
+class TimeTest(unittest.TestCase):
+    def test_every_job_has_a_time_limit(self):
+        """Sem limite, um job preso segura o executor por 6 horas, que é o padrão do GitHub."""
+        for name, text in workflows().items():
+            self.assertTrue(jobs(text), name)
+            for job, body in jobs(text).items():
+                self.assertRegex(body, r"(?m)^    timeout-minutes: \d+(?:   #.*)?$", f"{name}: {job}")
+
+    def test_the_log_shows_what_was_running_when_the_time_ran_out(self):
+        """O Python guarda o que escreve quando a saída não é um terminal: no job morto pelo tempo, o log terminaria antes
+        do estado que travou."""
+        top = "\n".join(code_lines(workflows()["gerar.yml"])).split("\njobs:\n", 1)[0]
+        self.assertRegex(top, r'(?m)^env:\n  PYTHONUNBUFFERED: "1"(?:   #.*)?$')
+
+
 class TestsWorkflowTest(unittest.TestCase):
     def setUp(self):
         self.text = workflows()["testes.yml"]
@@ -84,10 +140,6 @@ class TestsWorkflowTest(unittest.TestCase):
         # Sem caminhos na linha de comando: o que cada ferramenta confere fica em ruff.toml e mypy.ini.
         self.assertRegex(self.code, r"run: python -m ruff check\n")
         self.assertRegex(self.code, r"run: python -m mypy\n")
-
-    def test_can_only_read_the_repository(self):
-        self.assertRegex(self.code, r"permissions:\n\s+contents: read")
-        self.assertNotIn("contents: write", self.code)
 
     def test_never_publishes_nor_generates(self):
         for forbidden in ("gh release", "publish.py", "generate.py", "git push"):
@@ -225,9 +277,6 @@ class GenerationWorkflowTest(unittest.TestCase):
         self.assertIn("if: always()\n", upload)
         self.assertIn("retention-days:", upload)
 
-    def test_only_this_workflow_may_write_to_the_repository(self):
-        self.assertRegex(self.code, r"(?m)^permissions:\n  contents: write\n")
-
 
 class FailureAlertTest(unittest.TestCase):
     """Uma geração agendada que falha abre a issue "Geração falhando" (ou comenta nela), e a primeira que dá certo a
@@ -257,8 +306,7 @@ class FailureAlertTest(unittest.TestCase):
     def test_only_the_alert_job_writes_issues(self):
         top = self.code.split("\njobs:\n", 1)[0]
         self.assertNotIn("issues:", top)
-        self.assertIn("      issues: write\n", self.alert)
-        self.assertIn("      contents: read\n", self.alert)
+        self.assertRegex(self.alert, r"(?m)^    permissions:\n      contents: read\n      issues: write\b")
         self.assertNotIn("issues:", job(self.code, "generate"))
 
 
@@ -288,15 +336,14 @@ class WatchWorkflowTest(unittest.TestCase):
         self.assertIn(f"if: github.repository == '{config.GITHUB_REPO}'".lower(), self.code.lower())
 
     def test_reads_the_catalog_of_the_branch_tip(self):
-        self.assertRegex(self.code, r"uses: actions/checkout@\S+ # \S+\n\s+with:\n\s+ref: main\n")
+        self.assertRegex(self.code, r"uses: actions/checkout@\S+ # \S+\n\s+with:\n(?: +[^\n]+\n)*? +ref: main\n")
 
     def test_hands_the_run_to_the_tested_script(self):
         self.assertIn("scripts/watch.py --run-url", self.code)
         self.assertIn("${{ github.run_id }}", self.code)
 
     def test_can_only_read_the_repository_and_write_issues(self):
-        self.assertRegex(self.code, r"(?m)^permissions:\n  contents: read\n  issues: write\n\n")
-        self.assertEqual(1, self.code.count("permissions:"))
+        self.assertRegex(jobs(self.text)["age"], r"(?m)^    permissions:\n      contents: read\n      issues: write[^\n]*\n    \w")
 
 
 if __name__ == "__main__":

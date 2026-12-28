@@ -39,12 +39,16 @@ on:
         type: boolean
         default: false
 
+# O token do run só lê; o job que precisa de mais diz o quê.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: generate
   cancel-in-progress: false
+
+env:
+  PYTHONUNBUFFERED: "1"   # se o tempo do job acabar, o log mostra onde ele estava
 
 jobs:
   interval:
@@ -61,6 +65,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'main' || github.ref }}
+          persist-credentials: false
 
       - name: Idade da geração publicada
         id: age
@@ -74,6 +79,8 @@ jobs:
     # Imagem fixa, não a "latest": a ferramenta fixada e os passos abaixo só valem para a imagem testada.
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    permissions:
+      contents: write   # a release, o commit do catálogo e a limpeza das releases antigas
     defaults:
       run:
         working-directory: gerador
@@ -82,6 +89,7 @@ jobs:
       STATES: ${{ inputs.states }}
       ACCEPT_DROP: ${{ inputs.accept_drop == true && '--accept-drop' || '' }}
     steps:
+      # O único checkout que guarda o token (o padrão da action): é com ele que o passo "Publicar" faz o push do catálogo.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'main' || github.ref }}
@@ -152,9 +160,11 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      issues: write
+      issues: write   # abrir, comentar e fechar a issue
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Issue "Geração falhando"
         env:
