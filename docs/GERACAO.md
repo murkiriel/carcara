@@ -39,6 +39,10 @@ bytes necessárias.
    pmtiles extract carcara-GO.pmtiles carcara-GO-leve.pmtiles --maxzoom=13
    ```
 
+   Cada recorte por polígono tem de sair com **todos os tiles da área**. O build tem um tile em todo endereço do mundo,
+   do zoom 0 ao 15; a ferramenta escreve quantos a área tem, e o cabeçalho, quantos o arquivo atende. Um a menos seria
+   um buraco no mapa: a geração para ali, sem baixar os outros estados.
+
 5. **Recortar a base:**
 
    ```

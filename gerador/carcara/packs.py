@@ -31,13 +31,22 @@ def light_file(state: str) -> str:
     return f"carcara-{state}-leve.pmtiles"
 
 
-def _record(path: Path, summary: extraction.Estimate, maxzoom: int, seconds: float) -> Dict[str, Any]:
-    """Confere o arquivo recém-recortado e devolve o que se sabe dele."""
+def _record(path: Path, summary: extraction.Estimate, maxzoom: int, seconds: float, by_region: bool) -> Dict[str, Any]:
+    """Confere o arquivo recém-recortado e devolve o que se sabe dele.
+
+    Num recorte por polígono (`by_region`), o pacote tem de ter todos os tiles da área. O build da Protomaps tem um tile
+    em todo endereço do mundo, do zoom 0 ao 15 (1.431.655.765, a pirâmide inteira, no de 2026-12-27), e nas 11 gerações
+    publicadas até ali nenhum pacote mudou de contagem: um tile a menos é um buraco no mapa. A ferramenta não acusa (só
+    escreve as duas contas), e a trava de queda só veria a partir de 5%. Sem polígono (o leve, tirado do completo já
+    conferido), a conta da ferramenta é a do mundo inteiro e não serve de comparação."""
     extraction.verify(path)
     header = extraction.header(path)
     if (header.minzoom, header.maxzoom) != (0, maxzoom):
         raise RuntimeError(f"{path.name} saiu com os zooms {header.minzoom} a {header.maxzoom}; o pedido era 0 a "
                            f"{maxzoom}")
+    if by_region and header.addressed_tiles != summary.region_tiles:
+        raise RuntimeError(f"{path.name} saiu com {header.addressed_tiles} tiles, e a área pedida tem "
+                           f"{summary.region_tiles}: faltam tiles no build, e cada um seria um buraco no mapa")
     return {"file": path.name, "bytes": path.stat().st_size, "sha256": file_hash(path),
             "tiles": header.addressed_tiles, "tile_entries": header.tile_entries,
             "minzoom": header.minzoom, "maxzoom": header.maxzoom, "bounds": list(header.bounds),
@@ -95,7 +104,7 @@ def _cut(source: str, dest: Path, maxzoom: int, region: Optional[Path]) -> Dict[
     start = time.monotonic()
     summary = _extract_with_retry(source, dest, maxzoom, region)
     extraction.set_attribution(dest, config.EMBEDDED_ATTRIBUTION)  # antes de medir: o sha256 é o do arquivo final
-    return _record(dest, summary, maxzoom, time.monotonic() - start)
+    return _record(dest, summary, maxzoom, time.monotonic() - start, by_region=region is not None)
 
 
 def generate(build: Dict[str, object], region_paths: Dict[str, Path], states: List[str], dist: Path,

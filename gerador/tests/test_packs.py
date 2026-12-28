@@ -174,6 +174,29 @@ class GenerateTest(unittest.TestCase):
             self.generate(states=("DF",))
         self.assertIn("zoom", str(ctx.exception))
 
+    def test_pack_missing_a_tile_of_its_area_is_refused(self):
+        """O build da Protomaps tem um tile em todo endereço do mundo: um a menos no recorte é um buraco no mapa. A
+        trava de queda só veria a partir de 5%, e a ferramenta termina bem (ela só diz as duas contas)."""
+        extraction.header.side_effect = lambda path: header(9 if "base" in path.name else 15, tiles=99)
+        with self.assertRaises(RuntimeError) as ctx:
+            self.generate(states=("DF",))
+        for fragment in ("carcara-DF.pmtiles", "99", "100"):
+            self.assertIn(fragment, str(ctx.exception))
+        self.assertEqual(["carcara-DF.pmtiles"], [c["dest"] for c in self.calls])  # para no primeiro, sem baixar o resto
+
+    def test_base_missing_a_tile_of_the_country_is_refused(self):
+        extraction.header.side_effect = lambda path: header(13) if "-leve" in path.name else (
+            header(9, tiles=99) if "base" in path.name else header(15))
+        with self.assertRaises(RuntimeError) as ctx:
+            self.generate(states=("DF",))
+        self.assertIn("carcara-base.pmtiles", str(ctx.exception))
+
+    def test_light_pack_has_no_area_to_compare_with(self):
+        # Sem polígono, as contas da ferramenta são as do mundo inteiro: o leve sai de um pacote já conferido.
+        extraction.header.side_effect = lambda path: header(
+            13 if "-leve" in path.name else 9 if "base" in path.name else 15, tiles=40 if "-leve" in path.name else 100)
+        self.assertEqual(40, self.generate(states=("DF",))["DF"]["light"]["tiles"])
+
 
 class CutRetryTest(unittest.TestCase):
     """packs._cut: o recorte do build é tentado de novo uma vez; o recorte de arquivo local, não."""
