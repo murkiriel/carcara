@@ -213,9 +213,10 @@ termos de uso.
 
 `python scripts/publish.py --release --commit --push`, com a lógica em `carcara/publishing.py`. Antes de
 qualquer coisa, as travas da publicação: a geração é completa (as 27 UFs), não tem a marca de geração caída, e
-cada arquivo no disco tem o tamanho e o sha256 que o catálogo diz. O que pode impedir a gravação do catálogo no fim (o
-README sem os marcadores das tabelas, o checkout sem branch) também é conferido aqui: depois, com a release já no ar,
-deixaria a publicação pela metade, e uma release nova sem catálogo a cada tentativa.
+cada arquivo no disco tem o tamanho e o sha256 que o catálogo diz. O que pode impedir a gravação do catálogo no fim
+também é conferido aqui: o envio é ensaiado (`git pull --rebase` e `git push --dry-run`, que mostra a falta de
+credencial ou de permissão), e o README da ponta do branch tem de ter os marcadores das tabelas. Depois, com a release já
+no ar, qualquer um dos dois deixaria a publicação pela metade, e uma release nova sem catálogo a cada tentativa.
 
 1. Criar a release em rascunho, com a etiqueta `build_id`. Um rascunho é retomado. Uma release já publicada com essa
    etiqueta e **os mesmos arquivos** (tamanho e sha256 do catálogo novo: a publicação anterior caiu entre a release e

@@ -156,13 +156,12 @@ class FakeGit:
         self.commands = []
         self.email = email
         self.fail = None  # a ação que sempre falha ("push", "pull"...)
-        self.fail_times = {}  # ação -> quantas vezes seguidas ela ainda falha, e depois passa
+        self.fail_at = set()  # {(ação, número da chamada)} que falham; a 1ª de "pull" e de "push" é a do ensaio
         self.branch = "main"
 
     def __call__(self, *args):
         self.commands.append(list(args))
-        if args[0] == self.fail or self.fail_times.get(args[0], 0) > 0:
-            self.fail_times[args[0]] = self.fail_times.get(args[0], 0) - 1
+        if args[0] == self.fail or (args[0], self.actions().count(args[0])) in self.fail_at:
             return 1, "", f"git {args[0]} recusado"
         if args[:2] == ("rev-parse", "--abbrev-ref"):
             return 0, self.branch + "\n", ""
@@ -172,6 +171,11 @@ class FakeGit:
 
     def actions(self):
         return [c[0] for c in self.commands]
+
+
+# O que o git faz numa publicação sem percalços: o ensaio do envio antes da release; o commit e o envio depois dela.
+REHEARSAL = ["rev-parse", "pull", "push"]
+DELIVERY = ["add", "commit", "pull", "push"]
 
 
 class PublishGenerationTest(World):
@@ -247,57 +251,81 @@ class PublishGenerationTest(World):
 
     def test_commit_has_only_the_catalog_and_the_readme(self):
         self.publish()
-        self.assertEqual(["rev-parse", "add", "commit", "pull", "push"], self.git.actions())
-        self.assertEqual(["add", "catalogo.json", "README.md"], self.git.commands[1])
-        commit = self.git.commands[2]
+        self.assertEqual(REHEARSAL + DELIVERY, self.git.actions())
+        self.assertEqual(["add", "catalogo.json", "README.md"], self.git.commands[3])
+        commit = self.git.commands[4]
         self.assertEqual(["commit", "-m", f"Geração {TAG}", "--", "catalogo.json", "README.md"], commit)
 
     def test_the_branch_is_synced_before_the_push_and_the_push_comes_after(self):
         self.publish()
-        self.assertEqual(["pull", "--rebase", "origin", "main"], self.git.commands[3])
-        self.assertEqual(["push"], self.git.commands[4])
+        self.assertEqual(["pull", "--rebase", "origin", "main"], self.git.commands[5])
+        self.assertEqual(["push"], self.git.commands[6])
         self.assertIn("git pull --rebase origin main e git push", self.log)
+
+    def test_the_push_is_rehearsed_before_anything_goes_up(self):
+        """Sem permissão ou credencial para o push, o catálogo não teria como sair, e a release já estaria no ar."""
+        rehearsed = []
+
+        def gh(args):
+            rehearsed.append(self.git.commands[-1])
+            return self.call(args)
+        publishing.publish_generation(self.cat, self.dist, self.repo, gh, self.git, commit=True, push=True, keep=3,
+                                      log=self.log.append)
+        self.assertEqual(["push", "--dry-run"], rehearsed[0])
+        self.assertEqual(REHEARSAL, self.git.actions()[:3])
+
+    def test_a_push_that_would_be_refused_stops_before_the_release(self):
+        for action in ("pull", "push"):
+            with self.subTest(action):
+                self.git.fail = action
+                with self.assertRaises(publishing.NotReady) as ctx:
+                    self.publish()
+                self.assertIn(f"git {action} recusado", str(ctx.exception))
+                self.assertEqual({}, self.gh.releases)
+                self.assertFalse((self.repo / "catalogo.json").exists())
 
     def test_the_rebase_follows_the_branch_that_is_checked_out(self):
         self.git.branch = "teste"
         self.publish()
-        self.assertEqual(["pull", "--rebase", "origin", "teste"], self.git.commands[3])
+        self.assertEqual(["pull", "--rebase", "origin", "teste"], self.git.commands[1])
+        self.assertEqual(["pull", "--rebase", "origin", "teste"], self.git.commands[5])
 
     def test_a_refused_push_is_synced_again_and_tried_once_more(self):
-        self.git.fail_times["push"] = 1
+        self.git.fail_at = {("push", 2)}
         self.publish()
-        self.assertEqual(["rev-parse", "add", "commit", "pull", "push", "pull", "push"], self.git.actions())
+        self.assertEqual(REHEARSAL + DELIVERY + ["pull", "push"], self.git.actions())
         self.assertTrue(any("::warning::" in line and "push recusado" in line for line in self.log), self.log)
         self.assertIn("list", [c[1] for c in self.gh.commands])  # com o push aceito, a limpeza das antigas segue
 
     def test_a_pull_that_fails_is_tried_again(self):
         """Com a release já no ar, uma queda de rede no pull deixava o catálogo na geração anterior."""
-        self.git.fail_times["pull"] = 2
+        self.git.fail_at = {("pull", 2), ("pull", 3)}
         self.publish()
-        self.assertEqual(["rev-parse", "add", "commit", "pull", "rebase", "pull", "rebase", "pull", "push"],
+        self.assertEqual(REHEARSAL + ["add", "commit", "pull", "rebase", "pull", "rebase", "pull", "push"],
                          self.git.actions())
 
     def test_three_refused_pushes_fail_and_nothing_is_pruned(self):
-        self.git.fail_times["push"] = 3
+        self.git.fail_at = {("push", 2), ("push", 3), ("push", 4)}
         with self.assertRaises(publishing.GitError) as ctx:
             self.publish()
         self.assertIn("3 tentativas", str(ctx.exception))
-        self.assertEqual(["rev-parse", "add", "commit"] + ["pull", "push"] * 3, self.git.actions())
+        self.assertEqual(REHEARSAL + ["add", "commit"] + ["pull", "push"] * 3, self.git.actions())
         self.assertNotIn("list", [c[1] for c in self.gh.commands])
 
     def test_rebase_that_cannot_be_done_is_aborted_and_fails_without_pushing(self):
-        self.git.fail = "pull"
+        self.git.fail_at = {("pull", 2), ("pull", 3), ("pull", 4)}
         with self.assertRaises(publishing.GitError) as ctx:
             self.publish()
         self.assertIn("pull --rebase", str(ctx.exception))
-        self.assertEqual(["rev-parse", "add", "commit"] + ["pull", "rebase"] * 3, self.git.actions())
+        self.assertEqual(REHEARSAL + ["add", "commit"] + ["pull", "rebase"] * 3, self.git.actions())
         self.assertEqual(["rebase", "--abort"], self.git.commands[-1])
 
     def test_a_failure_with_the_release_up_says_so_and_what_to_do(self):
         # É o que aparece no log do run que a issue aponta: sem isto, parece que nada foi publicado.
-        for action in ("commit", "push"):
-            with self.subTest(action):
-                self.git.fail = action
+        for failures in ({("commit", 1)}, {("push", 2), ("push", 3), ("push", 4)}):
+            with self.subTest(failures):
+                self.git.commands.clear()
+                self.git.fail_at = failures
                 with self.assertRaises(publishing.GitError) as ctx:
                     self.publish()
                 self.assertIn(f"a release {TAG} já está no ar", str(ctx.exception))
@@ -308,7 +336,7 @@ class PublishGenerationTest(World):
         with self.assertRaises(publishing.NotReady):
             self.publish()
         self.assertEqual({}, self.gh.releases)
-        self.assertNotIn("push", self.git.actions())
+        self.assertEqual(["rev-parse"], self.git.actions())
 
     def test_readme_without_the_markers_stops_before_the_release(self):
         """O README é gravado depois de a release ir ao ar: sem conferir antes, um marcador apagado à mão publicaria uma
@@ -332,7 +360,7 @@ class PublishGenerationTest(World):
         self.assertEqual([], [c for c in self.gh.commands if c[1] in ("create", "upload", "edit")])  # nada mexido
         self.assertTrue(any("já estava publicada" in line for line in self.log), self.log)
         self.assertEqual(TAG, json.loads((self.repo / "catalogo.json").read_text(encoding="utf-8"))["build_id"])
-        self.assertEqual(["rev-parse", "add", "commit", "pull", "push"], self.git.actions())
+        self.assertEqual(REHEARSAL + DELIVERY, self.git.actions())
 
     def test_release_already_public_but_different_is_still_refused(self):
         self.publish(commit=False, push=False)
@@ -343,7 +371,7 @@ class PublishGenerationTest(World):
             self.publish()
         self.assertIn("carcara-GO.pmtiles", str(ctx.exception))
         self.assertFalse((self.repo / "catalogo.json").exists())
-        self.assertEqual(["rev-parse"], self.git.actions())
+        self.assertEqual(REHEARSAL, self.git.actions())
 
     def test_failed_release_leaves_the_repository_untouched(self):
         self.gh.fail_upload_of["carcara-MG.pmtiles"] = 3
@@ -351,7 +379,7 @@ class PublishGenerationTest(World):
             self.publish()
         self.assertFalse((self.repo / "catalogo.json").exists())
         self.assertEqual(README, (self.repo / "README.md").read_text(encoding="utf-8"))
-        self.assertEqual(["rev-parse"], self.git.actions())
+        self.assertEqual(REHEARSAL, self.git.actions())
 
     def test_without_commit_the_files_are_written_and_git_is_not_called(self):
         self.publish(commit=False, push=False)
@@ -383,10 +411,10 @@ class PublishGenerationTest(World):
         self.assertFalse(self.gh.releases[TAG]["draft"])
 
     def test_git_failure_is_raised_with_what_git_said(self):
-        self.git.fail = "push"
+        self.git.fail_at = {("push", 2), ("push", 3), ("push", 4)}
         with self.assertRaises(publishing.GitError) as ctx:
             self.publish()
-        self.assertIn("push", str(ctx.exception))
+        self.assertIn("git push recusado", str(ctx.exception))
         self.assertNotIn("delete", [c[1] for c in self.gh.commands])  # sem push, o catálogo publicado não mudou
 
     def test_release_notes_credit_the_data(self):
@@ -437,29 +465,47 @@ class RealGitTest(World):
         self.git(folder, "add", name)
         self.git(folder, "commit", "-q", "-m", message)
 
-    def publish(self):
-        self.gh = FakeGh()
-        publishing.publish_generation(self.cat, self.dist, self.robot, self.gh,
+    def publish(self, meanwhile=None):
+        """A publicação; `meanwhile` roda enquanto a release sobe, depois do ensaio do envio."""
+        gh = FakeGh()
+
+        def with_company(args):
+            if args[1] == "create" and meanwhile:
+                meanwhile()
+            return gh(args)
+        publishing.publish_generation(self.cat, self.dist, self.robot, with_company,
                                       lambda *args: self.run_git(self.robot, *args), commit=True, push=True, keep=0,
                                       log=self.log.append)
+
+    def person_pushes(self, text, message):
+        self.commit(self.person, "README.md", text, message)
+        self.git(self.person, "push", "-q")
 
     def published(self, name):
         return self.git(self.origin, "show", f"main:{name}")
 
     def test_a_commit_that_entered_meanwhile_is_kept(self):
-        self.commit(self.person, "README.md", README.replace("resto", "resto novo"), "texto")
-        self.git(self.person, "push", "-q")
-        self.publish()
+        self.publish(lambda: self.person_pushes(README.replace("resto", "resto novo"), "texto"))
         self.assertEqual(f"Geração {TAG}\ntexto\nlicença\ncomeço\n", self.git(self.origin, "log", "--format=%s", "main"))
         self.assertEqual(TAG, json.loads(self.published("catalogo.json"))["build_id"])
         self.assertIn("carcara-GO-leve.pmtiles", self.published("README.md"))
         self.assertTrue(self.published("README.md").endswith("resto novo\n"))
 
+    def test_a_commit_that_entered_during_the_generation_is_seen_before_the_release(self):
+        # O README da ponta, e não o do checkout: uma tabela mexida à mão durante a geração nem chega a dar conflito.
+        self.person_pushes(README.replace("Nenhuma geração.", "Escrito à mão."), "tabela à mão")
+        self.publish()
+        self.assertIn("carcara-GO-leve.pmtiles", self.published("README.md"))
+        self.assertNotIn("Escrito à mão.", self.published("README.md"))
+
+    def test_markers_removed_during_the_generation_stop_before_the_release(self):
+        self.person_pushes("# Projeto\n", "sem tabelas")
+        with self.assertRaises(publishing.NotReady):
+            self.publish(lambda: self.fail("a release não podia ter sido criada"))
+
     def test_a_conflict_fails_without_leaving_the_checkout_in_the_middle(self):
-        self.commit(self.person, "README.md", README.replace("Nenhuma geração.", "Escrito à mão."), "tabela à mão")
-        self.git(self.person, "push", "-q")
         with self.assertRaises(publishing.GitError) as ctx:
-            self.publish()
+            self.publish(lambda: self.person_pushes(README.replace("Nenhuma geração.", "Escrito à mão."), "à mão"))
         self.assertIn("já está no ar", str(ctx.exception))
         self.assertIn("Escrito à mão.", self.published("README.md"))
         self.assertEqual("", self.git(self.robot, "status", "--porcelain"))

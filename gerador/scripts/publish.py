@@ -24,7 +24,8 @@ Não publica se:
 - já existe uma release PUBLICADA com o mesmo build_id e arquivos diferentes dos do catálogo (um rascunho é
   retomado; uma publicada IGUAL ao catálogo, de uma publicação que caiu antes do push, segue direto para o commit),
 - com --commit, o git do repositório não está com o e-mail anônimo do GitHub,
-- o README está sem os marcadores das tabelas ou, com --push, o checkout está sem branch.
+- o README está sem os marcadores das tabelas,
+- com --push, o envio do catálogo seria recusado (ensaiado com `git push --dry-run` antes de a release subir).
 
 Antes do push, o git faz `pull --rebase` do mesmo branch; um push recusado ou uma queda de rede são tentados de novo,
 três vezes ao todo. Depois do push do catálogo novo, as releases antigas são apagadas: ficam a do catálogo e as

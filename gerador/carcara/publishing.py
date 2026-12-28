@@ -14,8 +14,8 @@ etiqueta não é mexida: se ela tem os mesmos arquivos, com o mesmo tamanho e o 
 em qualquer arquivo, é recusada.
 
 Só depois de a release estar no ar o catalogo.json e as tabelas de situação e de downloads do README mudam: ninguém lê
-um catálogo que aponta para arquivos que ainda não existem. Por isso o que pode impedir essa gravação (um README sem os
-marcadores, um checkout sem branch) é conferido antes de subir o primeiro arquivo. E só depois do push desse catálogo
+um catálogo que aponta para arquivos que ainda não existem. Por isso o que pode impedir essa gravação (um push que seria
+recusado, um README sem os marcadores) é conferido antes de subir o primeiro arquivo. E só depois do push desse catálogo
 as releases antigas são apagadas (`prune_releases`): ficam a do catálogo e as anteriores mais recentes.
 """
 from __future__ import annotations
@@ -336,10 +336,10 @@ def _branch(git: Git) -> str:
     return branch
 
 
-def _sync_and_push(git: Git, branch: str) -> Optional[str]:
+def _sync_and_push(git: Git, branch: str, rehearsal: bool) -> Optional[str]:
     """Um `git pull --rebase` e um `git push`. Devolve o que deu errado, ou None."""
     pull = ["pull", "--rebase", "origin", branch]
-    for command in (pull, ["push"]):
+    for command in (pull, ["push", "--dry-run"] if rehearsal else ["push"]):
         code, output, error = git(*command)
         if code != 0:
             if command is pull:
@@ -348,17 +348,20 @@ def _sync_and_push(git: Git, branch: str) -> Optional[str]:
     return None
 
 
-def push_with_retry(git: Git, branch: str, log: Callable[[str], None] = print, attempts: int = ATTEMPTS) -> None:
+def push_with_retry(git: Git, branch: str, log: Callable[[str], None] = print, rehearsal: bool = False) -> None:
     """Envia o commit do catálogo. O checkout é da ponta do branch no começo do job, e a geração leva uns 20 minutos:
     um commit que entrou nesse meio tempo faria o push ser recusado, com a release já no ar e o catálogo não. Por
     isso, antes de cada push, `git pull --rebase` do mesmo branch (os commits do robô só mexem em catalogo.json e
-    README.md). Um push recusado, ou uma queda de rede em qualquer dos dois, é tentado de novo do começo."""
-    for attempt in range(1, attempts + 1):
-        log(f"git pull --rebase origin {branch} e git push")
-        problem = _sync_and_push(git, branch)
+    README.md). Um push recusado, ou uma queda de rede em qualquer dos dois, é tentado de novo do começo.
+
+    No ensaio (`rehearsal`), o push é o `--dry-run`: fala com o GitHub e mostra a falta de credencial ou de permissão,
+    mas não envia nada."""
+    for attempt in range(1, ATTEMPTS + 1):
+        log(f"git pull --rebase origin {branch} e git push{' --dry-run' if rehearsal else ''}")
+        problem = _sync_and_push(git, branch, rehearsal)
         if problem is None:
             return
-        if attempt == attempts:
+        if attempt == ATTEMPTS:
             raise GitError(f"{problem} ({attempt} tentativas)")
         log(f"::warning::{problem}; sincroniza e tenta de novo")
         time.sleep(RETRY_DELAY * attempt)
@@ -368,15 +371,20 @@ def publish_generation(cat: dict, dist: Path, repo: Path, gh: Gh, git: Git, comm
                        log: Callable[[str], None] = print) -> None:
     """Sobe a release da geração `cat` (os arquivos do catálogo e, por último, o LICENCA-DADOS.txt, gravado em
     `dist`), e só então grava o catálogo e as tabelas do README em `repo`; com `commit`, faz o commit só desses dois
-    arquivos; com `push`, envia e apaga as releases antigas. Lança NotReady, sem subir nada, se o README ou o checkout
-    não têm como receber o catálogo."""
+    arquivos; com `push`, envia e apaga as releases antigas. Lança NotReady, sem subir nada, se o catálogo não teria
+    como ser enviado ou se o README não tem como recebê-lo."""
     tag = cat["build_id"]
-    readme = repo / ROOT_FILES[1]
+    branch = _branch(git) if push else ""
+    if push:
+        try:
+            push_with_retry(git, branch, log, rehearsal=True)
+        except GitError as e:
+            raise NotReady(f"o catálogo não teria como ser enviado: {e}") from e
+    readme = repo / ROOT_FILES[1]  # lido depois da sincronização do ensaio: é o da ponta do branch
     try:
         readme_text = catalog.render_readme(readme.read_text(encoding="utf-8"), cat)
     except (OSError, ValueError) as e:
         raise NotReady(str(e)) from e
-    branch = _branch(git) if push else ""
     license_path = dist / LICENSE_FILE
     license_path.write_text(license_text(cat), encoding="utf-8", newline="\n")
     uploads = [(dist / entry["file"], entry["sha256"]) for entry in files(cat)]
