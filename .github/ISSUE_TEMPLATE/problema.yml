@@ -1,0 +1,23 @@
+name: Problema com um arquivo, o gerador ou a documentação
+description: Algo não baixa, não abre, não desenha ou está confuso.
+title: "Problema: "
+body:
+  - type: textarea
+    id: feito
+    attributes:
+      label: O que você fez
+      description: Os comandos ou os passos.
+    validations:
+      required: true
+  - type: textarea
+    id: resultado
+    attributes:
+      label: O que esperava e o que aconteceu
+      description: Cole a mensagem de erro. Tire antes o que for pessoal (nomes de pasta, endereços, chaves).
+    validations:
+      required: true
+  - type: input
+    id: onde
+    attributes:
+      label: Programa, biblioteca e geração
+      placeholder: "MapLibre Android 13.4.1, geração 2026-12-27-2ad27f3b"

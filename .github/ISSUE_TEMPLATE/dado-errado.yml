@@ -1,0 +1,36 @@
+name: Mapa desenhado errado ou faltando
+description: O OpenStreetMap está certo, mas o pacote ou o estilo pronto não.
+title: "Dado errado: "
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Ruas, nomes, postos e prédios vêm do OpenStreetMap: se o mapa de lá está errado, o conserto é
+        [lá](https://www.openstreetmap.org/fixthemap) e a geração semanal seguinte o traz.
+  - type: input
+    id: lugar
+    attributes:
+      label: Onde
+      description: Latitude e longitude (ou um link de mapa) e o zoom.
+      placeholder: "-15.7942, -47.8825, zoom 15"
+    validations:
+      required: true
+  - type: textarea
+    id: arquivo
+    attributes:
+      label: O que o mapa mostra
+      description: Pode anexar uma foto da tela. Tire antes o que for pessoal.
+    validations:
+      required: true
+  - type: textarea
+    id: rua
+    attributes:
+      label: O que há na rua, e como você sabe
+    validations:
+      required: true
+  - type: input
+    id: geracao
+    attributes:
+      label: Pacote e geração
+      description: O nome do arquivo e o build_id do catalogo.json.
+      placeholder: "carcara-DF.pmtiles, 2026-12-27-2ad27f3b"

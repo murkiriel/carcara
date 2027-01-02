@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Erro no mapa (rua, nome, posto, prédio)
+    url: https://www.openstreetmap.org/fixthemap
+    about: O conserto é no OpenStreetMap, e a geração semanal seguinte o traz.
