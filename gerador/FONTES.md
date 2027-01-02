@@ -182,7 +182,7 @@ São contas sobre o **retângulo**. O recorte pelo polígono dá menos.
 ### Tamanho dos pacotes (simulado)
 
 Simulação de 2026-10-01 com `pmtiles extract --dry-run` sobre o build `20261001.pmtiles`, pelo polígono de cada
-UF com a margem. A tabela das 27 UFs está em [`PENDENCIAS.md`](PENDENCIAS.md), seção da medição M1.
+UF com a margem. A tabela das 27 UFs está em [`MEDICOES.md`](MEDICOES.md), seção da medição M1.
 
 | Item | Valor |
 |---|---|
@@ -260,12 +260,12 @@ O que **não** foi conferido nessa data: os pixels desenhados (no emulador sem t
 MapLibre sai transparente com qualquer estilo, então a conferência foi pelas feições, não pela imagem); um aparelho
 de verdade, com processador ARM; e as formas `pmtiles://asset://` e `pmtiles://https://`. Os pixels foram
 conferidos em 2026-10-05, num navegador do emulador, contra o build de origem: idênticos (seção "Pixels conferidos"
-de [`PENDENCIAS.md`](PENDENCIAS.md)).
+de [`MEDICOES.md`](MEDICOES.md)).
 
 ### Geração completa (2026-10-01)
 
 Uma geração das 27 UFs pelo gerador, do build `20261001.pmtiles`, numa conexão doméstica, sem publicar. A tabela
-por estado está em [`PENDENCIAS.md`](PENDENCIAS.md), seção "Geração completa em casa".
+por estado está em [`MEDICOES.md`](MEDICOES.md), seção "Geração completa em casa".
 
 | Item | Valor |
 |---|---|
@@ -335,7 +335,7 @@ O que sustenta a seção "Plano B" de [`PENDENCIAS.md`](PENDENCIAS.md). Nada foi
 
 ## Uso do solo do Espírito Santo (conferido em 2026-12-24)
 
-O que sustenta a medição M9 de [`PENDENCIAS.md`](PENDENCIAS.md).
+O que sustenta a medição M9 de [`MEDICOES.md`](MEDICOES.md).
 
 | Item | Valor | De onde |
 |---|---|---|

@@ -5,7 +5,7 @@ releases, e o [`catalogo.json`](../catalogo.json) da raiz aponta sempre para a m
 `2026-11-09-486b0133`). Os pacotes publicados são lidos em aplicativo Android pelo MapLibre. A leitura foi conferida
 com um pacote real do Distrito Federal num emulador (medição M5) e, em 2026-10-05, o desenho de um pacote publicado
 de Goiás foi comparado pixel a pixel com o do build de origem (ver [`FONTES.md`](../gerador/FONTES.md) e
-[`PENDENCIAS.md`](../gerador/PENDENCIAS.md)). O que não foi exercitado está dito em cada seção.
+[`MEDICOES.md`](../gerador/MEDICOES.md)). O que não foi exercitado está dito em cada seção.
 
 ## Em resumo
 

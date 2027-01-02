@@ -2,7 +2,7 @@
 
 Desenho de 2026-10-01, em funcionamento: o gerador existe e há gerações publicadas como releases desde
 2026-10-05 (a mais recente é a do [`catalogo.json`](../catalogo.json); em 2026-11-11, a `2026-11-09-486b0133`). Os
-números de tamanho vêm das medições de [`PENDENCIAS.md`](../gerador/PENDENCIAS.md); os de cada geração estão no
+números de tamanho vêm das medições de [`MEDICOES.md`](../gerador/MEDICOES.md); os de cada geração estão no
 catálogo dela.
 
 O projeto usa só a **etapa A** (recorte do build da Protomaps). Onde este documento fala da etapa B, é registro
@@ -60,7 +60,7 @@ perto: o maior, MG, tem 595 MB na geração `2026-11-09-486b0133`.
 
 Além do completo, cada estado tem um pacote **leve**, até o zoom 13. É o mesmo recorte com menos zooms, sem o detalhe
 dos zooms 14 e 15: quase todas as ruas estão lá, mas só as principais têm nome, e faltam os prédios e quase todos os
-pontos (medição M7 de [`PENDENCIAS.md`](../gerador/PENDENCIAS.md)). Serve para quem tem pouco espaço ou quer o estado
+pontos (medição M7 de [`MEDICOES.md`](../gerador/MEDICOES.md)). Serve para quem tem pouco espaço ou quer o estado
 inteiro só como visão geral.
 
 - O leve é recortado do arquivo completo já baixado; não custa nada a mais ao build da Protomaps.
@@ -68,7 +68,7 @@ inteiro só como visão geral.
   pode apagar o leve.
 - A regra que decidiu (2026-10-01): publicar o leve se algum estado completo passasse de 500 MB na medição M1.
   Minas Gerais passou (592 MB). Confirmada pelo dono em 2026-10-02 (decisão X4 de
-  [`PENDENCIAS.md`](../gerador/PENDENCIAS.md)); desligar é uma opção do gerador.
+  [`MEDICOES.md`](../gerador/MEDICOES.md)); desligar é uma opção do gerador.
 
 ### Recorte por estado
 
@@ -183,7 +183,8 @@ carcara/
 ├── gerador/
 │   ├── README.md             como instalar, testar e medir
 │   ├── FONTES.md             de onde vem cada afirmação dos documentos
-│   ├── PENDENCIAS.md         medições, decisões em aberto e riscos
+│   ├── PENDENCIAS.md         o que está em aberto, o que não foi conferido e os riscos
+│   ├── MEDICOES.md           medições e decisões já fechadas
 │   ├── LICENSE               MIT (código)
 │   ├── requirements.in       dependências diretas, com a versão fixada
 │   ├── requirements.txt      gerado do .in: todas as dependências, com versão exata e hash
@@ -229,7 +230,7 @@ carcara/
 ```
 
 Tudo o que está acima existe no repositório, menos `gerador/data/`, que fica fora do git. Desde 2026-10-05
-(decisão X10 de [`PENDENCIAS.md`](../gerador/PENDENCIAS.md)), `FONTES.md` e `PENDENCIAS.md` ficam em `gerador/`, junto do código que
+(decisão X10 de [`MEDICOES.md`](../gerador/MEDICOES.md)), `FONTES.md`, `PENDENCIAS.md` e `MEDICOES.md` ficam em `gerador/`, junto do código que
 eles medem e explicam; os outros documentos ficam em `docs/`.
 
 ## Licenças e crédito

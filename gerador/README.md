@@ -95,7 +95,7 @@ Uma geração completa, medida em 2026-10-01 numa conexão doméstica (build `20
 | Pico de disco em `data/` | 6,3 GB |
 | Maior arquivo | Minas Gerais, 594 MB |
 
-Os tamanhos de cada estado estão em [`PENDENCIAS.md`](PENDENCIAS.md).
+Os tamanhos de cada estado estão em [`docs/QUALIDADE.md`](../docs/QUALIDADE.md).
 
 Na máquina do GitHub Actions (`ubuntu-24.04`, 2 processadores, 7,8 GB de memória, 14 GB livres em disco), a
 primeira geração completa, em 2026-10-02: 8,8 minutos para gerar e 4,7 para publicar; 4,88 GB baixados do build; pico de 5,95 GB em disco; pico de 1,1 GB de memória em uso (amostras a cada 30 s). É uma medição só; a rede de lá é bem mais rápida que a

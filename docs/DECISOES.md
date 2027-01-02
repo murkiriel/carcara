@@ -2,7 +2,7 @@
 
 Registro do que foi decidido e por quê, desde 2026-10-01. A coluna "Situação" separa o que o dono **confirmou**
 do que é **proposta** ainda sem confirmação. Uma proposta vale como padrão de trabalho, mas pode mudar. As decisões
-que ainda dependem de medição estão em [`PENDENCIAS.md`](../gerador/PENDENCIAS.md).
+ainda em aberto estão em [`PENDENCIAS.md`](../gerador/PENDENCIAS.md).
 
 ## Resumo
 
@@ -26,7 +26,7 @@ que ainda dependem de medição estão em [`PENDENCIAS.md`](../gerador/PENDENCIA
 
 "Confirmada com a etapa A" quer dizer: em 2026-10-01 o dono escolheu a etapa A e mandou executar o desenho
 como está. Os detalhes que dependiam de número (zoom da base, pacote leve, gerações mantidas) foram decididos
-depois, com as medições na mão: decisões X2, X4 e X6 de [`PENDENCIAS.md`](../gerador/PENDENCIAS.md).
+depois, com as medições na mão: decisões X2, X4 e X6 de [`MEDICOES.md`](../gerador/MEDICOES.md).
 
 ## D1: projeto independente
 

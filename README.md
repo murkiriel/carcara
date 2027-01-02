@@ -227,7 +227,8 @@ Como ele se compara com outras formas de ter um mapa offline: [`docs/QUALIDADE.m
 | [`docs/GERACAO.md`](docs/GERACAO.md) | Como os pacotes são gerados, validação, agendamento, publicação e reprodutibilidade |
 | [`docs/DECISOES.md`](docs/DECISOES.md) | O que foi decidido, o que é só proposta, e as alternativas descartadas |
 | [`gerador/FONTES.md`](gerador/FONTES.md) | Fontes externas: o que foi conferido, quando e onde |
-| [`gerador/PENDENCIAS.md`](gerador/PENDENCIAS.md) | Medições que faltam, decisões em aberto e riscos |
+| [`gerador/PENDENCIAS.md`](gerador/PENDENCIAS.md) | O que está em aberto, o que não foi conferido e os riscos |
+| [`gerador/MEDICOES.md`](gerador/MEDICOES.md) | As medições que decidiram o desenho |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) | Como ajudar, as convenções do código e como avisar de uma falha |
 
 ## Projetos irmãos
