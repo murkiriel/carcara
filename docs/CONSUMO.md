@@ -12,7 +12,8 @@ de Goiás foi comparado pixel a pixel com o do build de origem (ver [`FONTES.md`
 1. Ler o `catalogo.json` e escolher os pacotes pelo `bbox`: os estados por onde vai passar, a base para o resto
    do país, e os recursos.
 2. Conferir que a versão maior de `tileset.version` é uma que os seus estilos conhecem.
-3. Baixar cada arquivo de `release_url` + `file` e conferir o `sha256`.
+3. Baixar cada arquivo de `release_url` + `file` e conferir o `sha256`. À mão, o `SHA256SUMS.txt` da release confere
+   de uma vez o que estiver na pasta (`sha256sum -c --ignore-missing SHA256SUMS.txt`).
 4. Usar o arquivo `.pmtiles` como veio. Não há o que extrair.
 5. Mostrar o crédito do campo `attribution`.
 

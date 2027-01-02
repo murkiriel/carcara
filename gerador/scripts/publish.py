@@ -11,6 +11,8 @@
 A ordem importa: primeiro os pacotes sobem para a release, só depois o catalogo.json e as tabelas de situação e de
 downloads do README mudam (tudo no mesmo commit). Assim ninguém lê um catálogo que aponta para arquivos que ainda não
 existem.
+Vão junto o LICENCA-DADOS.txt, o catalogo.json e o SHA256SUMS.txt. No mesmo commit do catálogo muda a tabela de
+docs/QUALIDADE.md (se falhar, é só um aviso).
 A release sobe como rascunho e só é publicada com todos os arquivos presentes, do tamanho certo e com o sha256 do
 catálogo; se a subida cair no meio, rodar de novo retoma do que falta. Usa o `gh` (GitHub CLI) já logado.
 

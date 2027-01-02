@@ -13,10 +13,14 @@ etiqueta não é mexida: se ela tem os mesmos arquivos, com o mesmo tamanho e o 
 (uma publicação que caiu entre a release e o push do catálogo), segue-se direto para o commit do catálogo; se difere
 em qualquer arquivo, é recusada.
 
-Só depois de a release estar no ar o catalogo.json e as tabelas de situação e de downloads do README mudam: ninguém lê
+Junto sobem o LICENCA-DADOS.txt, o catalogo.json e, por último, o SHA256SUMS.txt, a lista para conferir o que se
+baixou. Só depois de a release estar no ar o catalogo.json e as tabelas de situação e de downloads do README mudam: ninguém lê
 um catálogo que aponta para arquivos que ainda não existem. Por isso o que pode impedir essa gravação (um push que seria
 recusado, um README sem os marcadores) é conferido antes de subir o primeiro arquivo. E só depois do push desse catálogo
 as releases antigas são apagadas (`prune_releases`): ficam a do catálogo e as anteriores mais recentes.
+
+A tabela de docs/QUALIDADE.md vai no mesmo commit do catálogo. Ela e o "o que mudou" do texto da release são enfeite:
+se falharem, viram aviso e a geração sai do mesmo jeito.
 """
 from __future__ import annotations
 
@@ -27,7 +31,7 @@ import time
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-from . import catalog, config, validation
+from . import catalog, config, quality, validation
 from .util import file_hash
 
 Gh = Callable[[Sequence[str]], Tuple[int, str, str]]
@@ -35,6 +39,8 @@ Git = Callable[..., Tuple[int, str, str]]
 
 ANONYMOUS_SUFFIX = "@users.noreply.github.com"
 ROOT_FILES = ["catalogo.json", "README.md"]
+QUALITY_FILE = "docs/QUALIDADE.md"
+CHECKSUMS_FILE = "SHA256SUMS.txt"
 
 # Tentativas do que pode ser repetido, e a espera base entre elas, em segundos (multiplicada pelo número da tentativa).
 # Os testes zeram a espera. O `gh` repete sozinho um envio que falha, mas com 0,2 s de intervalo.
@@ -113,10 +119,10 @@ def release_state(gh: Gh, tag: str) -> Tuple[str, Dict[str, Tuple[int, Optional[
 
 
 def publish_release(gh: Gh, tag: str, files: List[Tuple[Path, str]], title: str, notes: str,
-                    catalog_file: Optional[Path] = None) -> bool:
+                    catalog_file: Optional[Path] = None, checksums_file: Optional[Path] = None) -> bool:
     """Cria (ou retoma) o rascunho, sobe o que falta e publica. `files` = [(arquivo, sha256 esperado)]; o
-    `catalog_file` sobe depois deles, mas não conta para dizer se uma release publicada é a mesma: refeito do mesmo
-    build, ele muda só na hora da geração.
+    `catalog_file` e o `checksums_file` sobem depois deles, mas não contam para dizer se uma release publicada é a
+    mesma: refeito do mesmo build, o catálogo muda na hora da geração, e a lista de sha256 muda com ele.
 
     Devolve True se a release JÁ estava publicada com exatamente estes arquivos (nada foi subido: quem chama segue para
     o catálogo). Levanta ReleaseAlreadyPublished (publicada, mas com arquivos diferentes) ou GhError; enquanto algo não
@@ -130,8 +136,7 @@ def publish_release(gh: Gh, tag: str, files: List[Tuple[Path, str]], title: str,
                                           f"{' e outros' if len(different) > 5 else ''}; gere de novo (outro "
                                           "build_id) ou apague-a antes")
         return True
-    if catalog_file is not None:
-        files = [*files, (catalog_file, file_hash(catalog_file))]
+    files = [*files, *((path, file_hash(path)) for path in (catalog_file, checksums_file) if path is not None)]
     if state == "inexistente":
         _run(gh, ["release", "create", tag, "--draft", "--title", title, "--notes", notes])
         assets = {}
@@ -294,11 +299,23 @@ def check(cat: dict, published: Optional[dict], dist: Path, accept_drop: bool = 
     return problems
 
 
-def release_notes(cat: dict) -> str:
+def checksums(files: Sequence[Tuple[Path, str]]) -> str:
+    """O SHA256SUMS.txt: uma linha por arquivo, no formato que o `sha256sum -c` lê."""
+    return "".join(f"{sha256}  {path.name}\n" for path, sha256 in files)
+
+
+def release_notes(cat: dict, previous: Optional[dict] = None) -> str:
+    """O texto da release: o que é, o que mudou desde a geração `previous` e o crédito."""
+    try:
+        changed = quality.changes(cat, previous)
+    except (KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError) as e:
+        print(f"::warning::texto da release sem o que mudou: {e.__class__.__name__}: {e}", flush=True)
+        changed = []
+    since = "\n".join(changed) + "\n\n" if changed else ""
     return (f"Mapa base do Brasil por estado, em PMTiles, no esquema {cat['tileset']['name']} "
             f"{cat['tileset']['version']}. Recortado do build da Protomaps de {cat['source']['timestamp'][:10]}, com "
             f"dados do OpenStreetMap de {cat['source']['osm_timestamp'][:10]}. Índice: catalogo.json na raiz do "
-            f"repositório.\n\n{cat['attribution']}")
+            f"repositório.\n\n{since}{cat['attribution']}")
 
 
 LICENSE_FILE = "LICENCA-DADOS.txt"
@@ -373,11 +390,30 @@ def push_with_retry(git: Git, branch: str, log: Callable[[str], None] = print, r
         time.sleep(RETRY_DELAY * attempt)
 
 
+def _published_catalog(repo: Path) -> Optional[dict]:
+    """O catalogo.json que está publicado, ou None se não há um que se leia."""
+    try:
+        return json.loads((repo / ROOT_FILES[0]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _write_quality(repo: Path, cat: dict, previous: Optional[dict], log: Callable[[str], None]) -> List[str]:
+    """Reescreve a tabela de docs/QUALIDADE.md e devolve [o arquivo] para o commit, ou [] se não deu."""
+    path = repo / QUALITY_FILE
+    try:
+        path.write_text(quality.render(path.read_text(encoding="utf-8"), cat, previous), encoding="utf-8")
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, ZeroDivisionError) as e:
+        log(f"::warning::{QUALITY_FILE} não atualizado: {e}")
+        return []
+    return [QUALITY_FILE]
+
+
 def publish_generation(cat: dict, dist: Path, repo: Path, gh: Gh, git: Git, commit: bool, push: bool, keep: int,
                        log: Callable[[str], None] = print) -> None:
-    """Sobe a release da geração `cat` (os arquivos do catálogo e, por último, o LICENCA-DADOS.txt e o próprio
-    catálogo, gravados em `dist`), e só então grava o catálogo e as tabelas do README em `repo`; com `commit`, faz o
-    commit só desses dois arquivos; com `push`, envia e apaga as releases antigas. Lança NotReady, sem subir nada, se o
+    """Sobe a release da geração `cat` (os arquivos do catálogo, o LICENCA-DADOS.txt, o próprio catálogo e o
+    SHA256SUMS.txt, gravados em `dist`), e só então grava o catálogo, as tabelas do README e a de docs/QUALIDADE.md em
+    `repo`; com `commit`, faz o commit só desses arquivos; com `push`, envia e apaga as releases antigas. Lança NotReady, sem subir nada, se o
     catálogo não teria como ser enviado ou se o README não tem como recebê-lo."""
     tag = cat["build_id"]
     branch = _branch(git) if push else ""
@@ -391,23 +427,29 @@ def publish_generation(cat: dict, dist: Path, repo: Path, gh: Gh, git: Git, comm
         readme_text = catalog.render_readme(readme.read_text(encoding="utf-8"), cat)
     except (OSError, ValueError) as e:
         raise NotReady(str(e)) from e
+    previous = _published_catalog(repo)  # a geração que esta substitui, antes de o arquivo mudar
     license_path = dist / LICENSE_FILE
     license_path.write_text(license_text(cat), encoding="utf-8", newline="\n")
     uploads = [(dist / entry["file"], entry["sha256"]) for entry in files(cat)]
     uploads.append((license_path, file_hash(license_path)))
     catalog.save(cat, dist / ROOT_FILES[0])
-    if publish_release(gh, tag, uploads, f"Carcará {tag}", release_notes(cat), dist / ROOT_FILES[0]):
+    sums = dist / CHECKSUMS_FILE
+    sums.write_text(checksums([*uploads, (dist / ROOT_FILES[0], file_hash(dist / ROOT_FILES[0]))]),
+                    encoding="utf-8", newline="\n")
+    if publish_release(gh, tag, uploads, f"Carcará {tag}", release_notes(cat, previous), dist / ROOT_FILES[0], sums):
         log(f"Release {tag} já estava publicada, com os mesmos {len(uploads) - 1} arquivos e o {LICENSE_FILE}: "
             "segue para o catálogo.")
     else:
-        log(f"Release {tag} publicada com {len(uploads) - 1} arquivos, o {LICENSE_FILE} e o {ROOT_FILES[0]}.")
+        log(f"Release {tag} publicada com {len(uploads) - 1} arquivos, o {LICENSE_FILE}, o {ROOT_FILES[0]} e o "
+            f"{CHECKSUMS_FILE}.")
 
     catalog.save(cat, repo / ROOT_FILES[0])
     readme.write_text(readme_text, encoding="utf-8")
     log(f"catalogo.json e as tabelas de situação e de downloads do README gravados ({repo})")
+    written = [*ROOT_FILES, *_write_quality(repo, cat, previous, log)]
     if commit:
         try:
-            for command in (["add", *ROOT_FILES], ["commit", "-m", f"Geração {tag}", "--", *ROOT_FILES]):
+            for command in (["add", *written], ["commit", "-m", f"Geração {tag}", "--", *written]):
                 _git(git, command)
             if push:
                 push_with_retry(git, branch, log)

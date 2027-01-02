@@ -14,7 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import catalog, config, publishing  # noqa: E402
+from carcara import catalog, config, publishing, quality  # noqa: E402
 from tests.test_publishing_release import FakeGh  # noqa: E402
 
 TAG = "2026-10-01-2b7e7669"
@@ -178,7 +178,7 @@ REHEARSAL = ["rev-parse", "pull", "push"]
 DELIVERY = ["add", "commit", "pull", "push"]
 
 
-class PublishGenerationTest(World):
+class PublishGenerationBase(World):
     def setUp(self):
         super().setUp()
         self.gh = FakeGh()
@@ -204,20 +204,23 @@ class PublishGenerationTest(World):
         return publishing.publish_generation(self.cat, self.dist, self.repo, self.call, self.git, commit=commit,
                                              push=push, keep=keep, log=self.log.append)
 
+
+class PublishGenerationTest(PublishGenerationBase):
     def test_release_goes_up_with_every_file_and_is_published(self):
         self.publish()
         release = self.gh.releases[TAG]
         self.assertFalse(release["draft"])
-        self.assertEqual(58, len(release["assets"]))  # os 56 do catálogo, o LICENCA-DADOS.txt e o próprio catálogo
+        # os 56 do catálogo, o LICENCA-DADOS.txt, o próprio catálogo e o SHA256SUMS.txt
+        self.assertEqual(59, len(release["assets"]))
 
-    def test_the_catalog_goes_up_last_and_is_the_one_of_the_repository(self):
+    def test_the_catalog_goes_up_after_the_packages_and_is_the_one_of_the_repository(self):
         """É o que o contrato comum promete (docs/CATALOGO.md): quem guarda uma geração leva junto o índice dela, que a
         raiz do repositório troca toda semana."""
         self.publish()
         written = (self.repo / "catalogo.json").read_bytes()
         self.assertEqual((len(written), hashlib.sha256(written).hexdigest()),
                          self.gh.releases[TAG]["assets"]["catalogo.json"])
-        self.assertEqual("catalogo.json", self.gh.uploads()[-1])
+        self.assertEqual(["catalogo.json", "SHA256SUMS.txt"], self.gh.uploads()[-2:])
 
     def test_a_resumed_draft_does_not_keep_the_catalog_of_the_other_attempt(self):
         self.gh.fail_upload_of["catalogo.json"] = 3
@@ -226,7 +229,8 @@ class PublishGenerationTest(World):
         self.gh.releases[TAG]["assets"]["catalogo.json"] = (len((self.dist / "catalogo.json").read_bytes()), "0" * 64)
         self.gh.commands.clear()
         self.publish()
-        self.assertEqual(["catalogo.json"], self.gh.uploads())  # os pacotes são os mesmos; o catálogo tem outra hora
+        # Os pacotes são os mesmos; o catálogo tem outra hora, e a lista de sha256 sobe depois dele.
+        self.assertEqual(["catalogo.json", "SHA256SUMS.txt"], self.gh.uploads())
         self.assertFalse(self.gh.releases[TAG]["draft"])
 
     def test_license_file_goes_up_beside_the_packages(self):
@@ -444,6 +448,99 @@ class PublishGenerationTest(World):
         self.assertIn("OpenStreetMap", notes)
         self.assertIn("4.15.2", notes)
         self.assertIn(f"Carcará {TAG}", create[create.index("--title") + 1])
+
+
+class ExtrasTest(PublishGenerationBase):
+    """O SHA256SUMS.txt, o "o que mudou" da release e a tabela de docs/QUALIDADE.md."""
+
+    OLD = "2026-09-24-aaaaaaaa"
+    QUALITY = f"# Qualidade\n\n{quality.START}\nNada.\n{quality.END}\n\nresto\n"
+
+    def published_before(self):
+        """Uma geração anterior no catalogo.json do repositório: GO era menor."""
+        previous = json.loads(json.dumps(self.cat))
+        previous["build_id"] = self.OLD
+        previous["source"]["osm_timestamp"] = "2026-09-24T04:00:00Z"
+        previous["resources"]["sha256"] = "0" * 64
+        previous["states"]["GO"]["bytes"] //= 2
+        catalog.save(previous, self.repo / "catalogo.json")
+
+    def notes(self):
+        create = next(c for c in self.gh.commands if c[1] == "create")
+        return create[create.index("--notes") + 1]
+
+    def quality_file(self, text=None):
+        path = self.repo / "docs" / "QUALIDADE.md"
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text or self.QUALITY, encoding="utf-8")
+        return path
+
+    def test_the_checksum_list_covers_everything_the_release_has(self):
+        self.publish()
+        assets = self.gh.releases[TAG]["assets"]
+        lines = (self.dist / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
+        listed = {name: digest for digest, name in (line.split("  ") for line in lines)}
+        self.assertEqual({name: digest for name, (_, digest) in assets.items() if name != "SHA256SUMS.txt"}, listed)
+
+    @unittest.skipIf(shutil.which("sha256sum") is None, "sem o sha256sum")
+    def test_sha256sum_accepts_the_list(self):
+        """O comando que o SECURITY.md manda rodar, numa pasta só com alguns dos arquivos."""
+        self.publish()
+        folder = Path(self._tmp.name) / "baixado"
+        folder.mkdir()
+        for name in ("carcara-DF.pmtiles", "SHA256SUMS.txt"):
+            shutil.copy(self.dist / name, folder / name)
+        done = subprocess.run(["sha256sum", "-c", "--ignore-missing", "SHA256SUMS.txt"], cwd=folder,
+                              capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+        self.assertEqual((0, "carcara-DF.pmtiles: OK\n"), (done.returncode, done.stdout), done.stderr)
+
+    def test_release_notes_say_what_changed_since_the_previous_one(self):
+        self.published_before()
+        self.publish()
+        notes = self.notes()
+        for expected in (f"Desde a geração {self.OLD}:", "de 2026-09-24 para 2026-10-01", "GO +", "mudaram",
+                         "OpenStreetMap"):
+            self.assertIn(expected, notes)
+
+    def test_first_generation_has_no_change_lines(self):
+        self.publish()
+        self.assertNotIn("Desde a geração", self.notes())
+
+    def test_a_previous_catalog_that_cannot_be_compared_does_not_stop_the_publication(self):
+        for broken in ("{", '{"build_id": "2026-09-24-aaaaaaaa"}', "[]"):
+            self.setUp()
+            (self.repo / "catalogo.json").write_text(broken, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.publish()
+            self.assertNotIn("Desde a geração", self.notes(), broken)
+            self.assertFalse(self.gh.releases[TAG]["draft"], broken)
+
+    def test_the_quality_table_is_rewritten_and_goes_in_the_same_commit(self):
+        self.published_before()
+        path = self.quality_file()
+        self.publish()
+        text = path.read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("# Qualidade") and text.endswith("resto\n"))
+        self.assertIn(TAG, text)
+        self.assertIn(self.OLD, text)
+        self.assertIn("+100,0%", text)  # o pacote de GO dobrou
+        self.assertIn(["add", "catalogo.json", "README.md", "docs/QUALIDADE.md"], self.git.commands)
+        commit = next(c for c in self.git.commands if c[0] == "commit")
+        self.assertEqual(["--", "catalogo.json", "README.md", "docs/QUALIDADE.md"], commit[-4:])
+
+    def test_a_quality_file_without_the_markers_is_only_a_warning(self):
+        path = self.quality_file("# sem a tabela\n")
+        self.publish()
+        self.assertEqual("# sem a tabela\n", path.read_text(encoding="utf-8"))
+        self.assertTrue(any(line.startswith("::warning::docs/QUALIDADE.md") for line in self.log), self.log)
+        self.assertIn(["add", "catalogo.json", "README.md"], self.git.commands)
+        self.assertFalse(self.gh.releases[TAG]["draft"])
+
+    def test_the_file_of_the_repository_takes_the_table(self):
+        text = (config.REPO / publishing.QUALITY_FILE).read_text(encoding="utf-8")
+        rendered = quality.render(text, self.cat)
+        self.assertIn("| Acre (AC) |", rendered)
+        self.assertIn(f"**{TAG}**", rendered)
 
 
 @unittest.skipIf(shutil.which("git") is None, "sem o git")

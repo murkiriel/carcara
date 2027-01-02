@@ -165,7 +165,8 @@ Pontos do contrato:
 - Ficam no ar as 12 gerações mais recentes (uma por semana, cerca de 3 meses e 71 GB); as anteriores são apagadas
   depois de cada publicação. Cada release leva também o `LICENCA-DADOS.txt`, com a licença e a atribuição, e, nas
   gerações feitas com o gerador de 2026-12-28 em diante, o `catalogo.json` dela: o da raiz muda toda semana, e quem
-  guarda uma geração leva o índice junto.
+  guarda uma geração leva o índice junto. Das feitas com o gerador de 2027-01-02 em diante vão também o
+  `SHA256SUMS.txt` e o selo de origem (attestation).
 - Limites do GitHub, conferidos em 2026-10-01: cada arquivo abaixo de 2 GiB, até 1.000 arquivos por release, sem
   limite para o tamanho total nem para o tráfego.
 - A release é criada como rascunho e só é publicada com todos os arquivos enviados e conferidos. Um envio que
