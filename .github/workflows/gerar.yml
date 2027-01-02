@@ -7,6 +7,10 @@
 # data. Se a geração falhar, o disparo seguinte tenta de novo, nos dias seguintes também, e o job "alert" abre a issue
 # "Geração falhando": a publicada continua no ar com a data velha.
 #
+# Nenhum checkout deixa o token no disco do executor: o passo "Publicar" o entrega ao git pelo ambiente, só para
+# github.com. Depois de publicar, o selo de origem (attestation) diz que aqueles arquivos saíram deste workflow; se o
+# selo falhar, a geração continua publicada.
+#
 # Se o build mais novo da Protomaps já é o da geração publicada, o generate.py escreve "nada novo", termina com
 # sucesso sem baixar nada e o passo "Publicar" é pulado (o alert trata como ok). Se o build tem mais de 4 dias, a
 # geração falha de propósito ("a Protomaps parou?"). Na publicação, o git faz pull --rebase antes do push, e uma
@@ -80,7 +84,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
     permissions:
-      contents: write   # a release, o commit do catálogo e a limpeza das releases antigas
+      contents: write       # a release, o commit do catálogo e a limpeza das releases antigas
+      id-token: write       # o selo de origem: a identidade deste run
+      attestations: write   # o selo de origem: gravar o selo
     defaults:
       run:
         working-directory: gerador
@@ -89,10 +95,10 @@ jobs:
       STATES: ${{ inputs.states }}
       ACCEPT_DROP: ${{ inputs.accept_drop == true && '--accept-drop' || '' }}
     steps:
-      # O único checkout que guarda o token (o padrão da action): é com ele que o passo "Publicar" faz o push do catálogo.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event_name == 'schedule' && 'main' || github.ref }}
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -140,14 +146,29 @@ jobs:
           path: gerador/relatorio
           retention-days: 14
 
+      # O git lê a credencial destas variáveis: a lista de ajudantes de github.com é zerada e só fica este, que
+      # responde com o token do ambiente. Nada é escrito no disco. Se falhar, o ensaio do push barra antes da release.
       - name: Publicar
+        id: publicar
         if: env.PUBLISH == 'true' && steps.gerar.outputs.nada_novo != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_0: ""
+          GIT_CONFIG_KEY_1: credential.https://github.com.helper
+          GIT_CONFIG_VALUE_1: '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python scripts/publish.py --release --commit --push $ACCEPT_DROP
+
+      - name: Selo de origem
+        if: steps.publicar.outcome == 'success'
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: gerador/data/dist/SHA256SUMS.txt
 
   alert:
     # Aviso de falha, como no Andorinha e no Pardal: numa execução agendada que falhou ou passou do tempo, abre a issue

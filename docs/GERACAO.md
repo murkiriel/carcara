@@ -183,8 +183,12 @@ workflow a consulta por `scripts/due.py`.
   mexer em issues. Disparo à mão não avisa: quem disparou já está olhando. As issues dos avisos, esta e as do vigia, só
   contam se foi o próprio robô que as abriu: num repositório público, qualquer pessoa pode abrir uma com o mesmo título.
 - O token do run só lê o repositório. Escreve nele apenas o job `generate`, e nas issues, só o `alert` e o `vigia`, cada
-  um com a permissão declarada no próprio job. Só o checkout do `generate`, que faz o push do catálogo, deixa o token no
-  disco do executor. Todo job tem limite de tempo. Os testes de `test_workflows.py` cobram os três.
+  um com a permissão declarada no próprio job. Nenhum checkout deixa o token no disco do executor: o passo "Publicar"
+  o entrega ao git por variáveis de ambiente, só para `github.com`. Todo job tem limite de tempo. Os testes de
+  `test_workflows.py` cobram os três.
+- **Selo de origem:** depois de publicar, o mesmo job pede ao GitHub um atestado
+  (`actions/attest-build-provenance`) dos arquivos do `SHA256SUMS.txt`. Quem baixa confere com
+  `gh attestation verify`. Se o selo falhar, a geração continua publicada, só sem ele.
 
 ### Vigia: a publicação que para ou se estraga em silêncio
 
@@ -225,17 +229,20 @@ no ar, qualquer um dos dois deixaria a publicação pela metade, e uma release n
 1. Criar a release em rascunho, com a etiqueta `build_id`. Um rascunho é retomado. Uma release já publicada com essa
    etiqueta e **os mesmos arquivos** (tamanho e sha256 do catálogo novo: a publicação anterior caiu entre a release e
    o push do catálogo) é aproveitada, e o fluxo segue direto para o passo 5; se qualquer arquivo difere, barra tudo.
-2. Enviar os 56 arquivos, o `LICENCA-DADOS.txt` e, por último, o próprio `catalogo.json`. O que já está na release com
+2. Enviar os 56 arquivos, o `LICENCA-DADOS.txt`, o próprio `catalogo.json` e, por último, o `SHA256SUMS.txt` (o
+   sha256 de cada um dos outros, no formato do `sha256sum -c`). O que já está na release com
    o tamanho e o sha256 certos não sobe de novo. Um envio que cai ou passa de 20 minutos (`UPLOAD_TIMEOUT`) é tentado
    de novo, três vezes ao todo, substituindo o que tiver ficado pela metade; ler e publicar a release também. Só criar a
    release não se repete: a resposta que se perde deixaria duas.
 3. Conferir na release o tamanho e o sha256 de cada arquivo, pelo que o GitHub informa (`digest`). Se o GitHub
    não informar o sha256 de algum, ou se algum não bater, a release continua rascunho.
 4. Publicar a release.
-5. Gravar o `catalogo.json` e as tabelas de situação (a próxima geração, calculada pela regra do domingo, e o que o
-   catálogo diz) e de downloads do README, em um commit só desses dois arquivos. O checkout é da ponta do `main` no
+5. Gravar o `catalogo.json`, as tabelas de situação (a próxima geração, calculada pela regra do domingo, e o que o
+   catálogo diz) e de downloads do README, e a tabela de [`QUALIDADE.md`](QUALIDADE.md), em um commit só desses
+   arquivos. A de QUALIDADE é enfeite: se não der para escrever, vira aviso e o commit sai sem ela. O mesmo vale para
+   o "o que mudou desde a anterior" no texto da release. O checkout é da ponta do `main` no
    começo do job, e a geração leva uns 20 minutos: antes do push, `git pull --rebase origin <branch>` (os commits do
-   robô só mexem nesses dois arquivos). Um push recusado, ou uma queda de rede num dos dois, é tentado de novo do
+   robô só mexem nesses arquivos). Um push recusado, ou uma queda de rede num dos dois, é tentado de novo do
    começo, três vezes ao todo. Se nem assim, o log diz que a release está no ar e o catálogo não, e o disparo seguinte
    completa.
 6. Só depois do push, apagar as releases além das 12 mais recentes (`CARCARA_KEEP_GENERATIONS`), e os rascunhos órfãos. A limpeza nunca apaga a release do

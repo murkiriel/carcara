@@ -1,11 +1,16 @@
 """Os workflows do GitHub Actions: o que precisa continuar valendo neles, lido do texto dos arquivos (sem YAML)."""
+import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from typing import Optional
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from carcara import config  # noqa: E402
+from carcara import config, publishing  # noqa: E402
 
 WORKFLOWS = Path(__file__).resolve().parent.parent.parent / ".github" / "workflows"
 
@@ -85,15 +90,14 @@ class TokenTest(unittest.TestCase):
                    if "contents: write" in body]
         self.assertEqual([("gerar.yml", "generate")], writers)
 
-    def test_only_the_checkout_that_pushes_keeps_the_token(self):
-        """O checkout deixa o token no disco do executor, ao alcance de tudo o que rodar depois dele, inclusive o que vem
-        no pull request de um desconhecido. Só o job que faz o push do catálogo precisa disso."""
+    def test_no_checkout_leaves_the_token_on_disk(self):
+        """O padrão da action deixa o token no disco do executor, ao alcance de tudo o que rodar depois dela: o programa
+        `pmtiles`, as dependências, o que vem no pull request de um desconhecido."""
         for name, text in workflows().items():
             for job, body in jobs(text).items():
                 checkouts = re.findall(r"uses: actions/checkout@[^\n]*\n((?: {8,}[^\n]*\n)*)", body)
                 self.assertEqual(1, len(checkouts), f"{name}: {job}")
-                self.assertEqual((name, job) != ("gerar.yml", "generate"),
-                                 "persist-credentials: false" in checkouts[0], f"{name}: {job}")
+                self.assertIn("persist-credentials: false", checkouts[0], f"{name}: {job}")
 
     def test_the_token_is_handed_only_to_the_steps_that_use_it(self):
         for name, text in workflows().items():
@@ -101,6 +105,68 @@ class TokenTest(unittest.TestCase):
                 before_the_steps = body.split("    steps:\n", 1)[0]
                 self.assertNotIn("github.token", before_the_steps, f"{name}: {job}")
                 self.assertNotIn("secrets.", body, f"{name}: {job}")
+
+
+def publish_step_env() -> dict:
+    """As variáveis do passo "Publicar", como o YAML as entrega (só os três jeitos de escrever que ele usa)."""
+    body = jobs(workflows()["gerar.yml"])["generate"]
+    step = body.split("- name: Publicar\n", 1)[1].split("        run: |", 1)[0]
+    found = {}
+    for name, value in re.findall(r"(?m)^          (\w+): (.+)$", step.split("        env:\n", 1)[1]):
+        if value.startswith("'"):
+            value = value[1:-1].replace("''", "'")
+        elif value.startswith('"'):
+            value = value[1:-1]
+        found[name] = value
+    return found
+
+
+@unittest.skipIf(shutil.which("git") is None or shutil.which("sh") is None, "sem o git ou o sh")
+class PushCredentialTest(unittest.TestCase):
+    """O push do catálogo sem o token no disco: o git tem de achar a credencial no ambiente do passo."""
+
+    def fill(self, host: str, extra: Optional[dict] = None):
+        """O que o git responde quando precisa da senha de `host`, com o ambiente do passo "Publicar"."""
+        environment = {name: value for name, value in publish_step_env().items() if name.startswith("GIT_")}
+        with tempfile.TemporaryDirectory() as home:
+            environment.update({"PATH": os.environ["PATH"], "HOME": home, "GIT_CONFIG_NOSYSTEM": "1",
+                                "GIT_TERMINAL_PROMPT": "0", "GH_TOKEN": "senha-de-mentira", **(extra or {})})
+            done = subprocess.run(["git", "credential", "fill"], input=f"protocol=https\nhost={host}\n\n", cwd=home,
+                                  env=environment, capture_output=True, text=True, timeout=60)
+            left = [path.name for path in Path(home).iterdir()]
+        return done.returncode, done.stdout, left
+
+    def test_git_gets_the_token_of_the_step_for_github(self):
+        code, output, left = self.fill("github.com")
+        self.assertEqual(0, code)
+        self.assertIn("username=x-access-token\n", output)
+        self.assertIn("password=senha-de-mentira\n", output)
+        self.assertEqual([], left)  # nada escrito no disco
+
+    def test_no_other_host_gets_it(self):
+        code, output, _ = self.fill("exemplo.org")
+        self.assertNotEqual(0, code)
+        self.assertNotIn("senha-de-mentira", output)
+
+
+class SealTest(unittest.TestCase):
+    """O selo de origem vem depois de publicar e não derruba a publicação."""
+
+    def test_the_seal_comes_after_publishing_and_cannot_fail_it(self):
+        body = jobs(workflows()["gerar.yml"])["generate"]
+        step = body.split("- name: Selo de origem\n", 1)[1]
+        self.assertGreater(body.index("- name: Selo de origem"), body.index("- name: Publicar"))
+        self.assertIn("if: steps.publicar.outcome == 'success'", step)
+        self.assertIn("continue-on-error: true", step)
+        self.assertIn("actions/attest-build-provenance@", step)
+        self.assertIn(f"subject-checksums: gerador/{config.DIST.relative_to(config.GENERATOR_DIR).as_posix()}/"
+                      f"{publishing.CHECKSUMS_FILE}", step)
+
+    def test_only_the_generation_job_can_seal(self):
+        for permission in ("id-token: write", "attestations: write"):
+            found = [(name, job) for name, text in workflows().items() for job, body in jobs(text).items()
+                     if permission in body]
+            self.assertEqual([("gerar.yml", "generate")], found, permission)
 
 
 class TimeTest(unittest.TestCase):
