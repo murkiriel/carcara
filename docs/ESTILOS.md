@@ -8,8 +8,7 @@ combinar pacotes e de onde vem o desenho. O uso geral dos pacotes está em [`CON
 Os estilos entraram no pacote de recursos na geração `2026-11-15-77a87421`; o pacote das gerações anteriores não os
 tem.
 
-Os dois estilos para dirigir e o número das rodovias nos outros cinco entram na primeira geração feita depois de
-2027-01-02.
+Os dois estilos para dirigir e o número das rodovias nos outros cinco estão nas gerações feitas depois de 2027-01-03.
 
 ## Qual usar
 

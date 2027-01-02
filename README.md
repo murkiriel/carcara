@@ -11,8 +11,8 @@ novo todo domingo, sem conta, sem chave e sem cobrança.
 
 ![O mesmo trecho da Asa Sul, em Brasília, nos estilos para dirigir de dia e de noite, com os postos](docs/img/mapa.png)
 
-<sub>Brasília, com os estilos `dirigir-dia` e `dirigir-noite` (no pacote de recursos a partir da primeira geração depois
-de 2027-01-02). Dados © colaboradores do OpenStreetMap e © ESA WorldCover.</sub>
+<sub>Brasília, com os estilos `dirigir-dia` e `dirigir-noite` (no pacote de recursos das gerações feitas depois de
+2027-01-03). Dados © colaboradores do OpenStreetMap e © ESA WorldCover.</sub>
 
 > **Aviso.** Os dados vêm do OpenStreetMap e podem estar incompletos ou errados.
 

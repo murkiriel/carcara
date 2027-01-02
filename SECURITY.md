@@ -14,7 +14,7 @@ aparecer, abra uma issue pedindo um canal, sem os detalhes. Vale a geração mai
 ```
 # o sha256 de cada arquivo está no catalogo.json da geração
 sha256sum carcara-DF.pmtiles
-# nas releases desde janeiro de 2027, uma lista pronta para conferir de uma vez
+# nas releases feitas depois de 2027-01-03, uma lista pronta para conferir de uma vez
 sha256sum -c --ignore-missing SHA256SUMS.txt
 # e o selo de origem: o arquivo saiu do workflow deste repositório
 gh attestation verify carcara-DF.pmtiles -R Murkiriel/carcara

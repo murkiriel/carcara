@@ -27,7 +27,7 @@ class OfflineMapActivity : Activity() {
         val resources = File(folder, "recursos")
         val pack = File(folder, "carcara-DF.pmtiles")
         // O estilo pronto traz dois marcadores: onde estão os recursos e de onde vêm os tiles. Para dirigir, há
-        // dirigir-dia.json e dirigir-noite.json nos recursos das gerações feitas depois de 2027-01-02.
+        // dirigir-dia.json e dirigir-noite.json nos recursos das gerações feitas depois de 2027-01-03.
         val style = File(resources, "styles/light.json").readText()
             .replace("{recursos}", "file://${resources.absolutePath}")
             .replace("{tiles}", "pmtiles://file://${pack.absolutePath}")
