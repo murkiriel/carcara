@@ -98,8 +98,10 @@ versão 0.3.6) abre um arquivo local com `Reader(File)` ou `Reader(FileChannel)`
 
 Hospedado em qualquer servidor que aceite pedidos por faixa, o pacote é lido direto pelo MapLibre GL JS com a
 biblioteca `pmtiles`, sem servidor de tiles. Os arquivos de release do GitHub servem para **baixar**; para ler
-direto do navegador, copie o pacote para o seu armazenamento (o GitHub redireciona os downloads e não é feito
-para isso).
+direto do navegador, copie o pacote para o seu armazenamento: a release não manda o cabeçalho CORS (conferido em
+2027-01-02), e o navegador bloqueia a leitura a partir de outro endereço.
+
+Para ver um estado no seu computador sem montar nada, há o [`exemplos/view_map.py`](../exemplos/view_map.py).
 
 ## Zoom
 

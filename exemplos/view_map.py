@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Abre um ou mais estados do Carcará no navegador, no seu computador. Só precisa do Python 3.9 ou mais novo.
+"""Abre um ou mais estados do Carcará no navegador, no seu computador. Só precisa do Python 3 (testado no 3.12).
 
     python3 view_map.py                 # o Distrito Federal, o menor para experimentar
     python3 view_map.py SE              # outro estado

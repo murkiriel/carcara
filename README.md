@@ -1,31 +1,66 @@
 # Carcará — mapa base do Brasil por estado, para uso offline
 
-**Mapa base vetorial do Brasil em arquivos prontos para uso offline**: um pacote base (o país inteiro em zoom baixo),
-um pacote por estado (até o zoom 15, e uma versão leve até o zoom 13) e um pacote de recursos (ícones e fontes).
-Os arquivos são [PMTiles](https://docs.protomaps.com/pmtiles/), no esquema de camadas do
-[basemap da Protomaps](https://docs.protomaps.com/basemaps/layers), recortados de novo toda semana, no domingo, do build
-diário que a Protomaps gera do OpenStreetMap, e publicados como arquivos de release, com um `catalogo.json` na
-raiz.
+[![gerar](https://github.com/Murkiriel/carcara/actions/workflows/gerar.yml/badge.svg)](https://github.com/Murkiriel/carcara/actions/workflows/gerar.yml)
+[![testes](https://github.com/Murkiriel/carcara/actions/workflows/testes.yml/badge.svg)](https://github.com/Murkiriel/carcara/actions/workflows/testes.yml)
+**[Release mais recente](https://github.com/Murkiriel/carcara/releases/latest)** · dados [ODbL 1.0](LICENSE) · código [MIT](gerador/LICENSE)
+
+**O mapa do Brasil em arquivos prontos, um por estado, para usar sem internet.** Ruas, rodovias, água, prédios e
+pontos de interesse do OpenStreetMap, em [PMTiles](https://docs.protomaps.com/pmtiles/), com estilos para dirigir de
+dia e de noite. É para quem está fazendo um aplicativo ou um site de mapa e não quer montar a própria geração. Sai de
+novo todo domingo, sem conta, sem chave e sem cobrança.
+
+![O mesmo trecho da Asa Sul, em Brasília, nos estilos para dirigir de dia e de noite, com os postos](docs/img/mapa.png)
+
+<sub>Brasília, com os estilos `dirigir-dia` e `dirigir-noite` (no pacote de recursos a partir da primeira geração depois
+de 2027-01-02). Dados © colaboradores do OpenStreetMap e © ESA WorldCover.</sub>
 
 > **Aviso.** Os dados vêm do OpenStreetMap e podem estar incompletos ou errados.
 
-**Índice:** [`catalogo.json`](catalogo.json) · **Pacotes:** [releases](https://github.com/Murkiriel/carcara/releases)
-(a etiqueta de cada uma é o `build_id` da geração)
-
-## Situação
-
-<!-- situacao:start -->
-| Item | Como está |
-|---|---|
-| Geração publicada | `2026-12-27-2ad27f3b`: build da Protomaps de 2026-12-27, dados do OpenStreetMap de 2026-12-27, esquema 4.15.2. A mais recente está sempre em [Baixar e usar](#baixar-e-usar) e no `built_at` do [`catalogo.json`](catalogo.json) |
-| Próxima geração | Domingo, 2027-01-03: uma por semana ([Geração e reprodutibilidade](#geração-e-reprodutibilidade)) |
-| Pacotes | 56 arquivos por geração, cerca de 6,0 GB com os leves, mais o `LICENCA-DADOS.txt` com a licença e a atribuição; os 27 completos somam cerca de 4,7 GB, o maior (MG) 599 MB |
-| Gerações no ar | As 12 mais recentes (uma por semana, cerca de 3 meses) |
-| Formato | PMTiles, esquema Protomaps v4; catálogo no `schema` 1 |
-| Repositório | Público desde 2026-10-05 |
-<!-- situacao:end -->
-
 ## Baixar e usar
+
+**Ver um estado no navegador**, no seu computador (Python 3, sem instalar nada):
+
+```
+curl -LO https://raw.githubusercontent.com/Murkiriel/carcara/main/exemplos/view_map.py
+python3 view_map.py DF
+```
+
+Baixa o pacote do Distrito Federal, a base e os recursos (cerca de 99 MB), confere o sha256 de cada um e abre
+`http://127.0.0.1:8000`. Depois da primeira vez, funciona sem internet.
+
+| Quero | Como |
+|---|---|
+| Um estado num arquivo | `https://github.com/Murkiriel/carcara/releases/latest/download/carcara-DF.pmtiles` (troque a sigla; `carcara-DF-leve.pmtiles` é o pequeno) |
+| O país em zoom baixo, as fontes, ícones e estilos | `carcara-base.pmtiles` e `carcara-recursos.tar.gz`, no mesmo endereço |
+| Num aplicativo Android | [`exemplos/android`](exemplos/android/OfflineMapActivity.kt) (compila; não foi rodado num aparelho) e [`docs/CONSUMO.md`](docs/CONSUMO.md) |
+| No Project N.O.M.A.D. | [`docs/NOMAD.md`](docs/NOMAD.md) |
+| Um aplicativo que se atualiza sozinho | o [`catalogo.json`](catalogo.json), com o endereço, o tamanho e o sha256 de cada arquivo |
+| Escolher o estado à mão | a [tabela abaixo](#baixar-por-estado) |
+
+**Num site, o endereço da release não serve.** O GitHub não manda o cabeçalho que permite a uma página de outro
+endereço ler o arquivo (CORS, conferido em 2027-01-02): o navegador bloqueia. Baixe o arquivo e sirva do seu servidor
+ou de um armazenamento que aceite pedidos por faixa (`Range`) e CORS. Aplicativo, script e linha de comando baixam
+direto, sem esse limite.
+
+### Usar
+
+1. Leia o `catalogo.json` e escolha os pacotes pelo `bbox`: os estados por onde vai passar, a base para o resto do
+   país, e os recursos.
+2. Confira que a versão maior de `tileset.version` é uma que os seus estilos conhecem (hoje, a 4).
+3. Baixe cada arquivo de `release_url` + `file` e confira o `sha256`. Num programa, use o `release_url` do
+   catálogo: o endereço `releases/latest` serve para baixar à mão, mas pode trocar de geração entre um arquivo e
+   outro.
+4. Use o `.pmtiles` como veio, sem extrair nada. No MapLibre (Android desde a versão 11.7.0, e na web com a
+   biblioteca `pmtiles`), basta prefixar o endereço da fonte:
+
+   ```json
+   { "sources": { "mapa": { "type": "vector", "url": "pmtiles://file:///caminho/para/carcara-GO.pmtiles" } } }
+   ```
+
+5. Mostre o crédito do campo `attribution`.
+
+Mais de um estado ao mesmo tempo (um servidor local é o caminho recomendado), zooms, estilos, ícones e fontes:
+[`docs/CONSUMO.md`](docs/CONSUMO.md).
 
 ### Baixar por estado
 
@@ -66,24 +101,25 @@ Geração **2026-12-27-2ad27f3b**: build da Protomaps de 2026-12-27, com dados d
 | Tocantins (TO) | [carcara-TO.pmtiles](https://github.com/murkiriel/carcara/releases/download/2026-12-27-2ad27f3b/carcara-TO.pmtiles) | 69,1 MB | [carcara-TO-leve.pmtiles](https://github.com/murkiriel/carcara/releases/download/2026-12-27-2ad27f3b/carcara-TO-leve.pmtiles) | 17,4 MB |
 <!-- downloads:end -->
 
-### Usar
+## Situação
 
-1. Leia o `catalogo.json` e escolha os pacotes pelo `bbox`: os estados por onde vai passar, a base para o resto do
-   país, e os recursos.
-2. Confira que a versão maior de `tileset.version` é uma que os seus estilos conhecem (hoje, a 4).
-3. Baixe cada arquivo de `release_url` + `file` e confira o `sha256`. Use sempre o `release_url` do catálogo, não um
-   link fixo de release.
-4. Use o `.pmtiles` como veio, sem extrair nada. No MapLibre (Android desde a versão 11.7.0, e na web com a
-   biblioteca `pmtiles`), basta prefixar o endereço da fonte:
+<!-- situacao:start -->
+| Item | Como está |
+|---|---|
+| Geração publicada | `2026-12-27-2ad27f3b`: build da Protomaps de 2026-12-27, dados do OpenStreetMap de 2026-12-27, esquema 4.15.2. A mais recente está sempre em [Baixar e usar](#baixar-e-usar) e no `built_at` do [`catalogo.json`](catalogo.json) |
+| Próxima geração | Domingo, 2027-01-03: uma por semana ([Geração e reprodutibilidade](#geração-e-reprodutibilidade)) |
+| Pacotes | 56 arquivos por geração, cerca de 6,0 GB com os leves, mais o `LICENCA-DADOS.txt` com a licença e a atribuição; os 27 completos somam cerca de 4,7 GB, o maior (MG) 599 MB |
+| Gerações no ar | As 12 mais recentes (uma por semana, cerca de 3 meses) |
+| Formato | PMTiles, esquema Protomaps v4; catálogo no `schema` 1 |
+| Repositório | Público desde 2026-10-05 |
+<!-- situacao:end -->
 
-   ```json
-   { "sources": { "mapa": { "type": "vector", "url": "pmtiles://file:///caminho/para/carcara-GO.pmtiles" } } }
-   ```
+## Estilos prontos
 
-5. Mostre o crédito do campo `attribution`.
-
-Mais de um estado ao mesmo tempo (um servidor local é o caminho recomendado), zooms, estilos, ícones e fontes:
-[`docs/CONSUMO.md`](docs/CONSUMO.md).
+Vão dentro do `carcara-recursos.tar.gz`, em `styles/`, com rótulos em português. **Para dirigir:** `dirigir-dia` e
+`dirigir-noite`, com as vias em destaque, o número das rodovias, os postos e os prédios planos (contraste das vias
+contra o chão de 3,8 a 8,7; nos outros, de 1,1 a 1,8). **Para desenhar dados por cima:** `light`, `dark`, `white`,
+`grayscale` e `black`, discretos, com prédios em 3D. Como usar: [`docs/ESTILOS.md`](docs/ESTILOS.md).
 
 ## Formato
 
@@ -165,68 +201,34 @@ O **código** (pasta `gerador/`) é **MIT** ([`gerador/LICENSE`](gerador/LICENSE
 
 ## Por que existe
 
-Quem quer o mapa do Brasil offline tem hoje duas saídas, e as duas são ruins:
+A Protomaps publica todo dia o mapa do planeta num arquivo só, de mais de 100 GB. Para ter um estado sem internet é
+preciso recortar esse arquivo (ou gerar tudo de novo) e repetir a cada atualização. Aqui o recorte já está feito:
 
-- **Baixar tile a tile do build público da Protomaps.** O arquivo mundial tem 138 GB e é lido por faixas de
-  bytes, um pedido por tile. O retângulo de Goiás tem 602.806 tiles do zoom 8 ao 15; na prática, um estado inteiro
-  só é viável até o zoom 13 (37.996 tiles), e o detalhe de rua fica restrito ao corredor de uma rota. A própria
-  Protomaps pede para não usar esse endereço como infraestrutura: "copie o tileset para o seu armazenamento".
-- **Gerar por conta própria.** Exige montar a geração, ter máquina e repetir a cada atualização.
-
-Com um arquivo por estado, baixar Goiás vira **um download**, com o detalhe completo no estado inteiro, que pode
-ser conferido por sha256, retomado, atualizado e apagado como um arquivo só.
-
-| Tile a tile | Com os pacotes |
+| Tile a tile, direto do build público | Com os pacotes |
 |---|---|
 | Centenas de milhares de pedidos por estado | Um arquivo por estado |
-| Estado inteiro só até o zoom 13 | Zoom 15 no estado inteiro |
+| Estado inteiro só até o zoom 13, na prática | Zoom 15 no estado inteiro |
 | Depende de um endereço público sem garantia | Arquivo de release, com sha256 |
 | Ícones e fontes vêm de outro servidor, no primeiro uso | Pacote de recursos da mesma geração |
-| Centenas de milhares de arquivos pequenos no aparelho | Um arquivo, lido no lugar |
+
+Como ele se compara com outras formas de ter um mapa offline: [`docs/QUALIDADE.md`](docs/QUALIDADE.md).
 
 ## Documentos
 
 | Documento | O que tem |
 |---|---|
-| [`docs/DECISOES.md`](docs/DECISOES.md) | O que foi decidido, o que é só proposta, e as alternativas descartadas |
+| [`docs/CONSUMO.md`](docs/CONSUMO.md) | Como um aplicativo ou site lê os pacotes |
+| [`docs/ESTILOS.md`](docs/ESTILOS.md) | Os estilos prontos: qual usar, como trocar os endereços e como combinar a base com os estados |
+| [`docs/QUALIDADE.md`](docs/QUALIDADE.md) | Tamanhos por estado, o que é conferido, onde o mapa fica devendo e a comparação com outras opções |
+| [`docs/NOMAD.md`](docs/NOMAD.md) | Os pacotes no Project N.O.M.A.D. |
+| [`exemplos/`](exemplos) | O visualizador no navegador e o trecho para Android |
 | [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) | Pacotes, zooms, recorte por estado, `catalogo.json`, releases, estrutura do repositório, licenças |
 | [`docs/CATALOGO.md`](docs/CATALOGO.md#carcara) | O contrato de catálogo comum aos quatro geradores irmãos (v1), com o esquema JSON |
-| [`docs/GERACAO.md`](docs/GERACAO.md) | Como os pacotes são gerados (o recorte do build da Protomaps), validação, agendamento, publicação e reprodutibilidade |
-| [`docs/CONSUMO.md`](docs/CONSUMO.md) | Como um aplicativo ou site lê os pacotes |
-| [`docs/ESTILOS.md`](docs/ESTILOS.md) | Os estilos prontos do pacote de recursos (claro, escuro e mais três, em português, com prédios em 3D): como usar, trocar os endereços e combinar a base com os estados |
+| [`docs/GERACAO.md`](docs/GERACAO.md) | Como os pacotes são gerados, validação, agendamento, publicação e reprodutibilidade |
+| [`docs/DECISOES.md`](docs/DECISOES.md) | O que foi decidido, o que é só proposta, e as alternativas descartadas |
 | [`gerador/FONTES.md`](gerador/FONTES.md) | Fontes externas: o que foi conferido, quando e onde |
 | [`gerador/PENDENCIAS.md`](gerador/PENDENCIAS.md) | Medições que faltam, decisões em aberto e riscos |
-
-## Convenções
-
-A regra em uma frase: **arquivos e pastas de dados em português; código e formato de dados em inglês; tudo o que
-é texto para pessoas em português.**
-
-| O quê | Idioma | Exemplos |
-|---|---|---|
-| Arquivos e pastas de dados e documentos | português, sem acento nem espaço | `catalogo.json`, `carcara-GO.pmtiles`, `carcara-recursos.tar.gz`, `PENDENCIAS.md`, `gerar.yml` |
-| Código: variáveis, funções, classes, módulos, arquivos de código | inglês | `regions.py`, `measure.py`, `latest_build` |
-| Opções de linha de comando | inglês | `--areas`, `--zooms`, `--dest` |
-| Formato dos dados: chaves e valores do catálogo | inglês | `build_id`, `tileset_version`, `bbox` |
-| Identificadores de automação (variáveis e jobs de workflow) | inglês | `CARCARA_PMTILES`, job `tests` |
-| Comentários, docstrings, documentação, logs, erros | português | |
-| Commits, releases, nomes dos passos de workflow | português | |
-| Siglas e nomes próprios | como são | `ibge`, `osm`, `pmtiles` |
-
-Nomes que o ecossistema espera ficam como são: `README.md`, `LICENSE`, `requirements.in`, `requirements.txt`, e, dentro do pacote de
-recursos, as pastas `fonts/` e `sprites/` no formato que o MapLibre procura.
-
-Todo formato publicado tem um campo de versão (`"schema": 1`), que só sobe quando um leitor antigo quebraria.
-Datas em `AAAA-MM-DD`; horários do catálogo em UTC.
-
-## Regras do repositório
-
-- O repositório é independente e anônimo: **não cita nenhum aplicativo específico que use os pacotes**, não tem
-  dados pessoais, e-mail pessoal nem caminhos de máquina local. Commits usam o e-mail anônimo do GitHub
-  (`…@users.noreply.github.com`).
-- Os arquivos gerados (`gerador/data/`) ficam fora do git: os pacotes vão para as releases.
-- Código e dados em commits separados.
-- Nasceu privado e ficou público em 2026-10-05, depois da revisão de abertura.
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) · [`SECURITY.md`](SECURITY.md) | Como ajudar, as convenções do código e como avisar de uma falha |
 
 ## Projetos irmãos
 
@@ -247,15 +249,17 @@ seguem o mesmo molde de catálogo e de release (`schema` 1, `build_id` como etiq
 
 **Carcará** publishes an **offline vector basemap of Brazil** as [PMTiles](https://docs.protomaps.com/pmtiles/) in the
 Protomaps basemap schema (v4): a base pack (the whole country up to zoom 9), one pack per state (up to zoom 15, plus a
-light version up to zoom 13) and a resources pack (sprites and fonts). The packs are cut every week, on Sunday, from
-the daily Protomaps build of OpenStreetMap and published as GitHub release assets, indexed by
-[`catalogo.json`](catalogo.json) (sizes, sha256 and a `bbox` per pack, WGS84, latitude first:
-`[lat_min, lon_min, lat_max, lon_max]`, unlike GeoJSON). MapLibre reads the files directly with the `pmtiles://`
-prefix. Only the current generation is reproducible: dependencies are locked with hashes and actions pinned by commit
-SHA, but Protomaps keeps its builds for about 7 days. Data under the ODbL 1.0 (© OpenStreetMap contributors; land
-cover © ESA WorldCover, CC BY 4.0); generator code under MIT. Sister projects: routing
-([Andorinha](https://github.com/Murkiriel/andorinha)), search ([Sabiá](https://github.com/Murkiriel/sabia)) and speed
-cameras and limits ([Pardal](https://github.com/Murkiriel/pardal)).
+light version up to zoom 13) and a resources pack (sprites, fonts and ready MapLibre styles, including day and night
+driving styles). The packs are cut every week, on Sunday, from the daily Protomaps build of OpenStreetMap and published
+as GitHub release assets, indexed by [`catalogo.json`](catalogo.json) (sizes, sha256 and a `bbox` per pack, WGS84,
+latitude first: `[lat_min, lon_min, lat_max, lon_max]`, unlike GeoJSON). Permanent links:
+`releases/latest/download/carcara-<UF>.pmtiles`. Try it: `python3 view_map.py DF`
+([`exemplos/view_map.py`](exemplos/view_map.py)). Release assets send no CORS header, so a web page cannot read them
+straight from GitHub: host a copy. Only the current generation is reproducible: dependencies are locked with hashes and
+actions pinned by commit SHA, but Protomaps keeps its builds for about 7 days. Data under the ODbL 1.0
+(© OpenStreetMap contributors; land cover © ESA WorldCover, CC BY 4.0); generator code under MIT. Sister projects:
+routing ([Andorinha](https://github.com/Murkiriel/andorinha)), search ([Sabiá](https://github.com/Murkiriel/sabia)) and
+speed cameras and limits ([Pardal](https://github.com/Murkiriel/pardal)).
 
 <sub>Palavras-chave: mapa offline Brasil, mapa base vetorial, PMTiles Brasil, tiles vetoriais, Protomaps,
 OpenStreetMap Brasil, MapLibre offline, mapa por estado, mapa sem internet.</sub>
