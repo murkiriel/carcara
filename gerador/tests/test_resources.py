@@ -202,8 +202,8 @@ class BuildTest(unittest.TestCase):
     def test_pack_has_the_styles_and_the_own_sprites_and_keeps_the_upstream_ones(self):
         files = upstream_files()
         inside = members(resources.build(self.dist)["path"])
-        for flavor in styles.FLAVORS:
-            self.assertEqual((styles.STYLES_DIR / f"{flavor}.json").read_bytes(), inside[f"styles/{flavor}.json"])
+        for style in styles.STYLES:
+            self.assertEqual((styles.STYLES_DIR / f"{style}.json").read_bytes(), inside[f"styles/{style}.json"])
         self.assertIn(b"BSD", inside["styles/LICENCA.md"])
         for flavor in styles.OWN_SPRITE_FLAVORS:
             for density in ("", "@2x"):
@@ -221,7 +221,7 @@ class BuildTest(unittest.TestCase):
                               and name.split("/")[-1].split(".")[0].split("@")[0] not in styles.OWN_SPRITE_FLAVORS])
 
     def test_reports_the_styles(self):
-        self.assertEqual(len(styles.FLAVORS), resources.build(self.dist)["style_files"])
+        self.assertEqual(len(styles.STYLES), resources.build(self.dist)["style_files"])
 
     def test_readme_inside_explains_the_styles(self):
         text = members(resources.build(self.dist)["path"])["LEIAME.md"].decode("utf-8")

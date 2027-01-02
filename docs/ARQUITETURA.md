@@ -34,7 +34,7 @@ build diário da Protomaps (etapa A)          malha das UFs (IBGE)
 | `carcara-base.pmtiles` | O Brasil inteiro em zoom baixo: visão geral do país para onde não há estado instalado | 0 a 9 (44 MB na medição M2, contra 15 MB até o zoom 8 e 106 MB até o 10) |
 | `carcara-<UF>.pmtiles` | Um por estado e o DF (27): todos os tiles que tocam o polígono da UF, com margem. De 24 MB (AP) a 595 MB (MG); 4,6 GB os 27 (geração `2026-11-09-486b0133`) | 0 a 15 |
 | `carcara-<UF>-leve.pmtiles` | O mesmo estado, só até o zoom 13, para quem tem pouco espaço: cerca de 27% do tamanho do completo. De 7 MB (DF) a 183 MB (MG); 1,27 GB os 27 (mesma geração) | 0 a 13 |
-| `carcara-recursos.tar.gz` | Ícones (`sprites/v4/`) e fontes dos rótulos (`fonts/`) da mesma versão do esquema, estilos prontos (`styles/`, ver [`ESTILOS.md`](ESTILOS.md)) e as folhas de ícones com os ícones próprios (`sprites/carcara-v4/`), com as licenças e um `LEIAME.md`. 6,3 MB | não se aplica |
+| `carcara-recursos.tar.gz` | Ícones (`sprites/v4/`) e fontes dos rótulos (`fonts/`) da mesma versão do esquema, estilos prontos, dois deles para dirigir (`styles/`, ver [`ESTILOS.md`](ESTILOS.md)) e as folhas de ícones com os ícones próprios (`sprites/carcara-v4/`), com as licenças e um `LEIAME.md`. 6,3 MB | não se aplica |
 
 ### Por que o pacote de estado começa no zoom 0
 

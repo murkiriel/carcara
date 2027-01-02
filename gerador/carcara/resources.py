@@ -110,10 +110,16 @@ Fontes: {", ".join(FONTSTACKS)}.
 
 ## Estilos prontos
 
-Em styles/: {", ".join(f"{flavor}.json" for flavor in styles.FLAVORS)}, para o MapLibre, com rótulos em
-português e prédios em 3D. Antes de usar, trocar {styles.RESOURCES_TOKEN} pelo endereço desta pasta e
+Em styles/, para o MapLibre, com rótulos em português:
+
+- {", ".join(f"{style}.json" for style in styles.DRIVING_STYLES)}: para dirigir ou pilotar, com as vias em destaque,
+  os postos de combustível e os prédios planos.
+- {", ".join(f"{flavor}.json" for flavor in styles.FLAVORS)}: fundos claros e escuros, de vias discretas, com prédios
+  em 3D. Servem para desenhar dados por cima.
+
+Antes de usar, trocar {styles.RESOURCES_TOKEN} pelo endereço desta pasta e
 {styles.TILES_TOKEN} pelo endereço dos tiles (por exemplo, pmtiles://file:///.../carcara-DF.pmtiles).
-As variações light e dark usam as folhas de {styles.OWN_SPRITES_FOLDER}: as de {SPRITES_FOLDER} com os
+Os estilos light, dark e os de dirigir usam as folhas de {styles.OWN_SPRITES_FOLDER}: as de {SPRITES_FOLDER} com os
 ícones {" e ".join(styles.OWN_ICONS)} no fim. Como usar: docs/ESTILOS.md do repositório do gerador.
 
 ## Licenças

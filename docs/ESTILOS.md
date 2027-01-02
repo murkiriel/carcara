@@ -1,18 +1,49 @@
 # Estilos prontos
 
 O pacote de recursos (`carcara-recursos.tar.gz`) traz estilos MapLibre prontos para desenhar os pacotes do
-Carcará: claro, escuro e mais três variações, com rótulos em português e prédios em 3D. O aplicativo só precisa
-dizer onde estão os recursos e os tiles. Este documento diz o que vem, como usar, como trocar os endereços, como
+Carcará: dois para dirigir (dia e noite) e cinco fundos (claro, escuro e mais três), com rótulos em português. O
+aplicativo só precisa dizer onde estão os recursos e os tiles. Este documento diz o que vem, como usar, como trocar os endereços, como
 combinar pacotes e de onde vem o desenho. O uso geral dos pacotes está em [`CONSUMO.md`](CONSUMO.md).
 
 Os estilos entraram no pacote de recursos na geração `2026-11-15-77a87421`; o pacote das gerações anteriores não os
 tem.
+
+Os dois estilos para dirigir e o número das rodovias nos outros cinco entram na primeira geração feita depois de
+2027-01-02.
+
+## Qual usar
+
+| Para quê | Estilo |
+|---|---|
+| Dirigir ou pilotar de dia, com sol na tela | `styles/dirigir-dia.json` |
+| Dirigir ou pilotar de noite | `styles/dirigir-noite.json` |
+| Desenhar seus dados por cima de um mapa discreto | `light`, `dark`, `white`, `grayscale`, `black` |
+
+Nos cinco fundos as vias têm quase a cor do chão, de propósito: quem aparece é o que se desenha por cima. Para ler a
+via de relance eles não servem. Contraste medido nas cores de cada estilo, na fórmula da WCAG 2.1 (2027-01-02; 1 é
+cor igual, 21 é preto no branco). Na via vale o miolo ou a borda, o que se destacar mais do chão; no nome, a letra
+contra o contorno dela.
+
+| Estilo | Rodovia | Avenida | Rua | Nome de rodovia | Nome de rua | Nome de cidade |
+|---|---:|---:|---:|---:|---:|---:|
+| `dirigir-dia` | 7,3 | 5,3 | 3,8 | 18,9 | 12,6 | 18,9 |
+| `dirigir-noite` | 8,7 | 8,7 | 4,9 | 18,8 | 14,8 | 21,0 |
+| `light` | 1,3 | 1,3 | 1,1 | 3,4 | 3,4 | 5,1 |
+| `dark` | 1,8 | 1,5 | 1,3 | 2,9 | 2,1 | 3,8 |
+| `white` | 1,2 | 1,2 | 1,1 | 2,8 | 2,2 | 6,7 |
+| `grayscale` | 1,3 | 1,3 | 1,2 | 2,7 | 2,2 | 5,8 |
+| `black` | 1,3 | 1,3 | 1,1 | 2,8 | 2,4 | 6,5 |
+
+A referência é 3:1 para o que não é texto e 4,5:1 para texto. Um teste cobra isso dos dois estilos para dirigir
+(`tests/test_styles.py`). É conta sobre as cores, não teste com gente olhando a tela no sol.
 
 ## O que vem
 
 Dentro do `carcara-recursos.tar.gz`, além do que já havia (nada mudou de lugar nem de conteúdo):
 
 ```
+styles/dirigir-dia.json    Carcará dirigir (dia)
+styles/dirigir-noite.json  Carcará dirigir (noite)
 styles/light.json        Carcará claro
 styles/dark.json         Carcará escuro
 styles/white.json        Carcará branco      (sem pontos de interesse)
@@ -22,7 +53,7 @@ styles/LICENCA.md        licenças dos estilos e dos ícones próprios
 sprites/carcara-v4/      as folhas light e dark de sprites/v4/, com dois ícones próprios no fim, em 1x e 2x
 ```
 
-O que os estilos fazem:
+O que todos fazem:
 
 - **Rótulos em português:** todo nome é `name:pt` e, na falta, `name` (o nome local). As siglas dos estados no
   zoom baixo continuam vindo de `ref`.
@@ -40,6 +71,26 @@ O que os estilos fazem:
 
 As variações branco, cinza e preto não desenham pontos de interesse, como no estilo de referência, e usam as
 folhas de `sprites/v4/` direto.
+
+- **Número das rodovias:** `BR-040`, `DF-001` e `SP-330` têm 6 caracteres, e as placas do estilo de referência param
+  em 5. Nenhum número brasileiro aparecia. A camada `roads_shields_long` usa a placa de 5 caracteres esticada em
+  volta do texto (até 8 caracteres).
+
+### Os estilos para dirigir
+
+Partem do claro e do escuro e mudam isto:
+
+- **Vias em destaque:** rodovia laranja, avenida amarela, rua branca (dia) ou cinza (noite), todas com borda e mais
+  largas. A rodovia federal ou estadual que no OpenStreetMap é `trunk` ganha a cor e a largura de rodovia.
+- **Estrada de terra de fazenda e trilha larga** (`track` no OpenStreetMap): tracejada em marrom. Os tiles não dizem
+  se uma rua comum é asfaltada.
+- **Postos de combustível** desde o zoom 14, onde eles começam a existir nos tiles, num disco para aparecer no claro
+  e no escuro (`pois_fuel` e `pois_fuel_disc`).
+- **Menos pontos de interesse:** aeroporto, estação, balsa, prefeitura, banheiro e água. Parque, escola, biblioteca e
+  os demais saem.
+- **Prédios planos:** sem 3D, para a via não ficar escondida com a câmera inclinada.
+
+Usam as folhas de ícones `light` e `dark` de `sprites/carcara-v4/`.
 
 ### Por que os prédios são opacos
 
@@ -227,7 +278,7 @@ gerador/estilos/
 ├── package-lock.json   todas as dependências, com a versão e a integridade (sha512) de cada pacote
 ├── gerar.mjs           gera os estilos e desenha os ícones
 ├── icones/             os ícones próprios em SVG (cores da variação clara)
-└── gerado/             o que o gerar.mjs produz: <variação>.json e icones/<ícone>-<variação>[@2x].png
+└── gerado/             o que o gerar.mjs produz: <estilo>.json e icones/<ícone>-<variação>[@2x].png
 ```
 
 Para gerar de novo, dentro de `gerador/estilos/`:
@@ -252,7 +303,10 @@ O que o `gerar.mjs` muda no que o pacote gera, além de dizer `{recursos}` e `{t
   nome), em vez de montados do dado (`["get", "kind"]`, `concat` com o tamanho do texto): o resultado no mapa é o
   mesmo, e a trava de validação consegue conferir cada nome contra a folha de ícones;
 - `fuel` entra na lista de pontos de interesse;
-- a camada `buildings_3d`, e a planta plana só até o zoom em que ela começa.
+- a camada `buildings_3d`, e a planta plana só até o zoom em que ela começa;
+- a camada `roads_shields_long`, para os números com mais de 5 caracteres;
+- nos dois estilos para dirigir, o descrito em [Os estilos para dirigir](#os-estilos-para-dirigir): as cores saem do
+  tema do pacote com outros valores, e as larguras e as camadas novas, da função `driving`.
 
 Os ícones são SVGs próprios, desenhados do zero no mesmo formato dos de origem (quadrado arredondado de 19 px,
 fundo claro e traço da cor do grupo), e passados a PNG pelo `@resvg/resvg-js` em 19 e 38 px.
@@ -300,8 +354,11 @@ unitários (`tests/test_styles.py`) fazem a mesma conferência sobre `gerado/` e
   `2026-12-20-50db748c`, o MapLibre GL JS 6.23.1 e o pmtiles.js 4.5.0, num Chrome sem tela: claro e escuro nos zooms
   14,5, 15,4 e 16,3 inclinados, antes e depois da mudança; a passagem do 14,95 ao 15,05; o 3D desligado como está
   escrito acima; e branco, cinza e preto no 16,3. Nenhum erro, nenhum ícone faltando.
-- Não conferido: os estilos no MapLibre para Android e iOS, e a leitura de fontes e ícones por `file://` e
-  `asset://`.
+- Conferido em 2027-01-02, com o pacote do DF e a base da geração `2026-12-27-2ad27f3b`, no MapLibre GL JS 6.23.1,
+  num Chrome sem tela: os dois estilos para dirigir em quatro cenas (cidade, rodovia, região e centro), com os
+  números das rodovias e os postos. Nenhum erro, nenhum ícone faltando.
+- Não conferido: os estilos no MapLibre para Android e iOS, a leitura de fontes e ícones por `file://` e
+  `asset://`, e a leitura dos estilos para dirigir numa moto, no sol.
 - Prédio com partes (`building` e `building_part` no mesmo lugar) é extrudado duas vezes, como no estilo de
   referência. Onde as alturas coincidem, os dois tetos têm a mesma cor.
-- Os tiles não têm superfície de via (pavimentada ou não); os estilos não distinguem.
+- Os tiles não têm superfície de via (pavimentada ou não); os estilos só distinguem a `track`.

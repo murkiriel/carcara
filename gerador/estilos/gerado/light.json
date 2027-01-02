@@ -2701,6 +2701,80 @@
       }
     },
     {
+      "id": "roads_shields_long",
+      "type": "symbol",
+      "source": "carcara",
+      "source-layer": "roads",
+      "filter": [
+        "all",
+        [
+          "in",
+          [
+            "get",
+            "kind"
+          ],
+          [
+            "literal",
+            [
+              "highway",
+              "major_road"
+            ]
+          ]
+        ],
+        [
+          "has",
+          "shield_text"
+        ],
+        [
+          ">",
+          [
+            "length",
+            [
+              "get",
+              "shield_text"
+            ]
+          ],
+          5
+        ],
+        [
+          "<=",
+          [
+            "length",
+            [
+              "get",
+              "shield_text"
+            ]
+          ],
+          8
+        ]
+      ],
+      "layout": {
+        "icon-image": "generic_shield-5char",
+        "text-field": [
+          "get",
+          "shield_text"
+        ],
+        "text-font": [
+          "Noto Sans Medium"
+        ],
+        "text-size": 8,
+        "icon-size": 0.8,
+        "symbol-placement": "line",
+        "icon-rotation-alignment": "viewport",
+        "text-rotation-alignment": "viewport",
+        "icon-text-fit": "both",
+        "icon-text-fit-padding": [
+          2,
+          4,
+          2,
+          4
+        ]
+      },
+      "paint": {
+        "text-color": "#938a8d"
+      }
+    },
+    {
       "id": "roads_labels_major",
       "type": "symbol",
       "source": "carcara",

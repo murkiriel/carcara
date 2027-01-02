@@ -43,7 +43,7 @@ MAPLIBRE_FILES = {
     "maplibre-gl-worker.mjs": "e3fcb6ebf12f6192267019387b9d430c84303a78102e8270340f5366099dbd57",
     "maplibre-gl.css": "f93fe18e5d97ae0253cd2466781e5fb0f44504f89506b8d7a6eb5913c10a5f08",
 }
-STYLE_ORDER = ("light", "dark", "white", "grayscale", "black")
+STYLE_ORDER = ("dirigir-dia", "dirigir-noite", "light", "dark", "white", "grayscale", "black")
 MIME = {".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png",
         ".pbf": "application/x-protobuf"}
 
@@ -217,6 +217,7 @@ PAGE = """<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Carcará</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/lib/maplibre-gl.css">
 <style>html, body, #mapa { height: 100%; margin: 0 } #estilo { position: absolute; z-index: 1; top: 8px; left: 8px }</style>
 <select id="estilo" aria-label="Estilo"></select>

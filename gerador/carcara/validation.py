@@ -356,8 +356,8 @@ def check_resources(dist: Path, resources_pack: Optional[dict]) -> List[str]:
         for density in styles.DENSITIES:
             if all(name in files for name in styles.sprite_files(styles.OWN_SPRITES_FOLDER, flavor)):
                 found += _sprite_problems(files, flavor, density, styles.OWN_SPRITES_FOLDER, styles.OWN_ICONS)
-    for flavor in styles.FLAVORS:
-        name = styles.style_file(flavor)
+    for style in styles.STYLES:
+        name = styles.style_file(style)
         if name in files:
             found += styles.problems(name, files[name], files)
     return [f"trava recursos: {path.name}: {problem}" for problem in found]

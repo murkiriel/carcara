@@ -22,8 +22,11 @@ STYLES_DIR = config.GENERATOR_DIR / "estilos" / "gerado"
 ICONS_DIR = STYLES_DIR / "icones"
 LICENCE_SOURCE = config.GENERATOR_DIR / "licencas" / "ESTILOS.md"
 
-# As variações de cor: as mesmas das folhas de ícones de origem.
+# As variações de cor: as mesmas das folhas de ícones de origem. Mais os dois estilos para dirigir, feitos de light e
+# dark com as vias em destaque. STYLES é tudo o que vai em styles/.
 FLAVORS = ("light", "dark", "white", "grayscale", "black")
+DRIVING_STYLES = ("dirigir-dia", "dirigir-noite")
+STYLES = FLAVORS + DRIVING_STYLES
 STYLES_FOLDER = "styles/"
 LICENCE = f"{STYLES_FOLDER}LICENCA.md"
 
@@ -58,18 +61,18 @@ def sprite_files(folder: str, flavor: str) -> List[str]:
 
 def required() -> List[str]:
     """Todo arquivo que os estilos acrescentam ao pacote de recursos."""
-    names = [style_file(flavor) for flavor in FLAVORS] + [LICENCE]
+    names = [style_file(style) for style in STYLES] + [LICENCE]
     return names + [name for flavor in OWN_SPRITE_FLAVORS for name in sprite_files(OWN_SPRITES_FOLDER, flavor)]
 
 
 def committed() -> Dict[str, bytes]:
     """{caminho no pacote: bytes} dos estilos que estão no repositório."""
     found = {}
-    for flavor in FLAVORS:
-        path = STYLES_DIR / f"{flavor}.json"
+    for style in STYLES:
+        path = STYLES_DIR / f"{style}.json"
         if not path.is_file():
             raise RuntimeError(f"falta o estilo {path.name} em estilos/gerado/ (rodar estilos/gerar.mjs)")
-        found[style_file(flavor)] = path.read_bytes()
+        found[style_file(style)] = path.read_bytes()
     return found
 
 

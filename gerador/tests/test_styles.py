@@ -61,7 +61,7 @@ class CommittedStylesTest(unittest.TestCase):
         self.assertEqual("Carcará escuro", load("dark")["name"])
 
     def test_only_layers_of_the_schema(self):
-        for flavor in styles.FLAVORS:
+        for flavor in styles.STYLES:
             used = {layer["source-layer"] for layer in load(flavor)["layers"] if "source-layer" in layer}
             self.assertLessEqual(used, set(config.SCHEMA_LAYERS), flavor)
             self.assertNotIn("transit", used)
@@ -75,7 +75,7 @@ class CommittedStylesTest(unittest.TestCase):
             self.assertIn(f"`{layer}`", following)
 
     def test_only_the_three_fonts_of_the_pack(self):
-        for flavor in styles.FLAVORS:
+        for flavor in styles.STYLES:
             text = (styles.STYLES_DIR / f"{flavor}.json").read_text(encoding="utf-8")
             self.assertEqual(set(resources.FONTSTACKS), set(re.findall(r'"(Noto Sans [^"]*)"', text)), flavor)
             self.assertNotIn("Devanagari", text)
@@ -93,11 +93,13 @@ class CommittedStylesTest(unittest.TestCase):
                     self.assertLessEqual(names - {"ref", "ref:en"}, {"name:pt", "name"}, layer["id"])
 
     def test_addresses_are_templates_for_the_app(self):
-        for flavor in styles.FLAVORS:
+        sprites = {flavor: f"carcara-v4/{flavor}" if flavor in styles.OWN_SPRITE_FLAVORS else f"v4/{flavor}"
+                   for flavor in styles.FLAVORS}
+        sprites.update({"dirigir-dia": "carcara-v4/light", "dirigir-noite": "carcara-v4/dark"})
+        for flavor in styles.STYLES:
             style = load(flavor)
             self.assertEqual("{recursos}/fonts/{fontstack}/{range}.pbf", style["glyphs"])
-            folder = "carcara-v4" if flavor in styles.OWN_SPRITE_FLAVORS else "v4"
-            self.assertEqual(f"{{recursos}}/sprites/{folder}/{flavor}", style["sprite"])
+            self.assertEqual(f"{{recursos}}/sprites/{sprites[flavor]}", style["sprite"])
             self.assertEqual({"carcara"}, set(style["sources"]))
             self.assertEqual("{tiles}", style["sources"]["carcara"]["url"])
             self.assertEqual(config.EMBEDDED_ATTRIBUTION, style["sources"]["carcara"]["attribution"])
@@ -163,7 +165,7 @@ class CommittedStylesTest(unittest.TestCase):
         self.assertTrue(all(entry.get("integrity", "").startswith("sha512-")
                             for key, entry in lock["packages"].items() if key))
         version = package["dependencies"]["@protomaps/basemaps"]
-        for flavor in styles.FLAVORS:
+        for flavor in styles.STYLES:
             self.assertEqual(f"@protomaps/basemaps {version}", load(flavor)["metadata"]["carcara:origem"])
 
     def test_the_tests_workflow_checks_them_against_the_generator(self):
@@ -175,6 +177,116 @@ class CommittedStylesTest(unittest.TestCase):
     def test_node_modules_stays_out_of_git(self):
         self.assertIn("gerador/estilos/node_modules/",
                       (config.REPO / ".gitignore").read_text(encoding="utf-8").splitlines())
+
+
+def admits(condition, properties) -> bool:
+    """O filtro de camada `condition` aceita a feição com `properties`? Só os operadores que as placas usam."""
+    if not isinstance(condition, list):
+        return condition
+    op, args = condition[0], condition[1:]
+    if op == "literal":
+        return args[0]
+    if op == "all":
+        return all(admits(part, properties) for part in args)
+    if op == "has":
+        return args[0] in properties
+    if op == "get":
+        return properties.get(args[0])
+    if op == "length":
+        return len(admits(args[0], properties))
+    values = [admits(part, properties) for part in args]
+    if op == "in":
+        return values[0] in values[1]
+    if op == "<=":
+        return values[0] <= values[1]
+    if op == ">":
+        return values[0] > values[1]
+    raise AssertionError(f"operador que o teste não conhece: {op}")
+
+
+class HighwayShieldsTest(unittest.TestCase):
+    """O número das rodovias brasileiras tem 6 caracteres (BR-040, DF-001): nenhum estilo o mostrava."""
+
+    def shields(self, style: str, text: str) -> list:
+        return [layer["id"] for layer in load(style)["layers"]
+                if layer.get("layout", {}).get("text-field") == ["get", "shield_text"]
+                and admits(layer["filter"], {"kind": "highway", "shield_text": text})]
+
+    def test_every_style_shows_brazilian_road_numbers(self):
+        for style in styles.STYLES:
+            for text in ("BR-040", "DF-001", "SP-330"):
+                self.assertEqual(["roads_shields_long"], self.shields(style, text), (style, text))
+            self.assertEqual(["roads_shields"], self.shields(style, "101"), style)
+
+
+def luminance(colour: str) -> float:
+    channels = [int(colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast(first: str, second: str) -> float:
+    """A razão de contraste da WCAG 2.1, de 1 (igual) a 21 (preto no branco)."""
+    high, low = sorted((luminance(first), luminance(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def colours(value) -> list:
+    return [part for part in walk(value) if isinstance(part, str) and part.startswith("#")]
+
+
+class DrivingStylesTest(unittest.TestCase):
+    """Os estilos para dirigir: a via tem de se destacar do chão e o nome dela, do fundo."""
+
+    def layer(self, style: str, layer_id: str) -> dict:
+        return next(layer for layer in load(style)["layers"] if layer["id"] == layer_id)
+
+    def earth(self, style: str) -> str:
+        return self.layer(style, "earth")["paint"]["fill-color"]
+
+    def test_roads_stand_out_from_the_ground(self):
+        """3:1 é o mínimo da WCAG 2.1 para o que não é texto (1.4.11): vale o miolo ou a borda da via."""
+        roads = {"roads_highway": ("roads_highway_casing_early",), "roads_major": ("roads_major_casing_early",),
+                 "roads_minor": ("roads_minor_casing",), "roads_link": ("roads_link_casing",),
+                 "roads_track": ()}
+        for style in styles.DRIVING_STYLES:
+            for fill, edges in roads.items():
+                # Cada cor que a camada pode dar (rodovia de pista simples e avenida têm cores diferentes).
+                found = colours(self.layer(style, fill)["paint"]["line-color"])
+                borders = [colours(self.layer(style, edge)["paint"]["line-color"]) for edge in edges]
+                for index, colour in enumerate(found):
+                    best = max([contrast(colour, self.earth(style))]
+                               + [contrast(border[index], self.earth(style)) for border in borders])
+                    self.assertGreaterEqual(best, 3, f"{style}: {fill} {colour}")
+
+    def test_names_can_be_read(self):
+        """4,5:1 é o mínimo da WCAG 2.1 para texto (1.4.3), contra o contorno da letra."""
+        for style in styles.DRIVING_STYLES:
+            for layer_id in ("roads_labels_major", "roads_labels_minor", "places_locality", "places_subplace",
+                             "pois_fuel"):
+                paint = self.layer(style, layer_id)["paint"]
+                self.assertGreaterEqual(contrast(paint["text-color"], paint["text-halo-color"]), 4.5,
+                                        f"{style}: {layer_id}")
+
+    def test_fuel_stations_from_the_first_zoom_they_exist(self):
+        for style in styles.DRIVING_STYLES:
+            layer = self.layer(style, "pois_fuel")
+            self.assertLessEqual(layer["minzoom"], 14)
+            self.assertEqual(["==", ["get", "kind"], "fuel"], layer["filter"])
+            self.assertEqual("fuel", layer["layout"]["icon-image"])
+            self.assertNotIn("fuel", json.dumps(self.layer(style, "pois")["filter"]))  # sem ícone repetido
+            # O disco atrás do ícone se destaca do chão e não aparece sem ele.
+            disc = self.layer(style, "pois_fuel_disc")
+            self.assertEqual((layer["minzoom"], layer["filter"]), (disc["minzoom"], disc["filter"]))
+            self.assertTrue(layer["layout"]["icon-allow-overlap"])
+            self.assertGreaterEqual(max(contrast(disc["paint"][key], self.earth(style))
+                                        for key in ("circle-color", "circle-stroke-color")), 3, style)
+
+    def test_no_3d_buildings_hiding_the_road(self):
+        for style in styles.DRIVING_STYLES:
+            layers = load(style)["layers"]
+            self.assertEqual([], [layer["id"] for layer in layers if layer["type"] == "fill-extrusion"])
+            self.assertNotIn("maxzoom", self.layer(style, "buildings"))
 
 
 class ProblemsTest(unittest.TestCase):
