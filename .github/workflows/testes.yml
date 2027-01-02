@@ -33,7 +33,7 @@ jobs:
       - name: Testes
         run: python -m unittest discover -s tests -t . -v
       - name: Estilo (ruff)
-        run: python -m ruff check
+        run: python -m ruff check --config ruff.toml . ../exemplos
       - name: Tipos (mypy)
         run: python -m mypy
       # Os estilos de estilos/gerado/ são o que estilos/gerar.mjs produz com as versões do package-lock.json

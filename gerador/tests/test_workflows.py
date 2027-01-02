@@ -138,7 +138,7 @@ class TestsWorkflowTest(unittest.TestCase):
 
     def test_checks_style_and_types_of_the_code_and_of_the_tests(self):
         # Sem caminhos na linha de comando: o que cada ferramenta confere fica em ruff.toml e mypy.ini.
-        self.assertRegex(self.code, r"run: python -m ruff check\n")
+        self.assertRegex(self.code, r"run: python -m ruff check --config ruff\.toml \. \.\./exemplos\n")
         self.assertRegex(self.code, r"run: python -m mypy\n")
 
     def test_never_publishes_nor_generates(self):
